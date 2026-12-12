@@ -14,7 +14,7 @@ class ControlPlaneTests(unittest.TestCase):
         self.original_db_path = main.DB_PATH
         main.DB_PATH = Path(self.tempdir.name) / "test.sqlite3"
         main.init_db()
-        main.state.update(running=False, paused=False, emergency_stopped=False, current_action="idle", last_event_at=None, viewer_count=None)
+        main.state.update(running=False, paused=False, emergency_stopped=False, current_action="idle", current_action_priority=0, current_action_interruptible=True, action_until=None, last_event_at=None, viewer_count=None)
         self.client = TestClient(main.app)
 
     def tearDown(self):
@@ -77,6 +77,18 @@ class ControlPlaneTests(unittest.TestCase):
         self.assertEqual(self.client.delete("/api/fans/viewer-4").status_code, 200)
         self.assertEqual(self.client.get("/api/fans/viewer-4").status_code, 404)
         self.assertNotIn("viewer-4", str(self.client.get("/api/logs").json()))
+
+    def test_action_scheduler_blocks_lower_priority_during_dance(self):
+        self.client.post("/api/control/start").raise_for_status()
+        dance = self.client.post("/api/events", json={
+            "kind": "gift", "user_id": "viewer-5", "content": "舞蹈礼物", "simulated": True,
+        }).json()
+        blocked = self.client.post("/api/actions", json={"action": "wave", "source": "operator"}).json()
+        status = self.client.get("/api/status").json()
+        self.assertEqual(dance["decision"]["action"], "dance_a")
+        self.assertFalse(blocked["accepted"])
+        self.assertEqual(status["current_action"], "dance_a")
+        self.assertFalse(status["current_action_interruptible"])
 
     def test_openai_adapter_validates_structured_decision(self):
         from app import decision_engine

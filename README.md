@@ -1,6 +1,6 @@
 # AI Virtual Livestream
 
-An operator-controlled, modular foundation for an AI virtual livestream host. This repository currently provides a real local control API, event simulator, allowlisted action intent controls, event logs, SQLite audience memory and an OpenAI structured-decision adapter. It explicitly does **not** yet render a humanlike avatar, produce speech or stream to OBS/platforms.
+An operator-controlled, modular foundation for an AI virtual livestream host. This repository currently provides a real local control API, event simulator, allowlisted priority action scheduler, event logs, SQLite audience memory and an OpenAI structured-decision adapter. It explicitly does **not** yet render a humanlike avatar, produce speech or stream to OBS/platforms.
 
 The operator UI identifies the host as AI generated. All test events are marked simulated. The service listens on localhost only by default.
 

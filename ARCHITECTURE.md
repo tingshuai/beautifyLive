@@ -7,7 +7,7 @@ Local operator dashboard
           |
        FastAPI API ---- SQLite (fans, events, behavior logs)
           |
-   allowlist validator + local action state recorder
+   allowlisted priority action scheduler
       /           \
    deterministic    OpenAI Responses API adapter
    gift rules        (strict JSON Schema + local Pydantic validation)
@@ -15,13 +15,13 @@ Local operator dashboard
      voice / avatar / stream interfaces (not connected yet)
 ```
 
-The control panel currently drives a real local backend but its event buttons are explicitly a simulator. Actions are validated and logged; a priority scheduler, animation executor and renderer are not connected yet. It does not render an avatar, synthesize speech, or send a stream. The service binds to `127.0.0.1` by default.
+The control panel currently drives a real local backend but its event buttons are explicitly a simulator. Actions are allowlisted, priority-scheduled, timed and logged; no animation executor or renderer is connected yet. It does not render an avatar, synthesize speech, or send a stream. The service binds to `127.0.0.1` by default.
 
 ## Boundaries
 
 - **EventSource**: platform-specific adapters emit normalized chat/follow/gift events.
 - **DecisionEngine**: returns the `BehaviorDecision` schema. The validator enforces enum values, speech size, priority, and safe fallbacks.
-- **ActionScheduler** (planned): will resolve priorities/interruption rules. Currently the backend records allowlisted action intent; it does not schedule or execute animation assets. Gift mappings are deterministic.
+- **ActionScheduler**: resolves catalog priority/interruption rules and action duration in local session state. It records intent but does not execute animation assets. Gift mappings are deterministic.
 - **MemoryStore**: SQLite persists only platform-local user ID, nickname, timestamps, counts, opted-in interests and short summaries.
 - **SpeechProvider**: interchangeable streaming/local/cloud TTS implementation.
 - **AvatarRenderer**: consumes speech audio and action state; LiveTalking is the first integration candidate.

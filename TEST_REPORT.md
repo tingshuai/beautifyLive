@@ -19,9 +19,9 @@
 - Start control transitioned to running.
 - A simulated “舞蹈礼物” event selected `dance_a` deterministically and persisted the audience interaction in SQLite.
 - Unknown action `run_shell` was rejected; an event submitted after emergency stop was rejected.
-- `python -m unittest discover -s tests -v`: 6 tests passed (rule dispatch + deduplication + memory persistence, unregistered live input/action rejection, emergency-stop behavior, editable/forgettable memory, and OpenAI schema validation with mocked responses).
+- `python -m unittest discover -s tests -v`: 7 tests passed (rule dispatch + deduplication + memory persistence, priority conflict handling, unregistered live input/action rejection, emergency-stop behavior, editable/forgettable memory, and OpenAI schema validation with mocked responses).
 - `node --check web/app.js`: passed.
-- Final HTTP smoke against the running service: health, HTML and CSS delivery passed; LLM state correctly reported `not_configured`; a dance gift mapped to `dance_a`; duplicate event ID was ignored without increasing the fan's interaction count; fan memory was retrieved and deleted; emergency stop worked.
+- Final HTTP smoke against the running service: health, HTML and CSS delivery passed; LLM state correctly reported `not_configured`; a dance gift mapped to `dance_a`; duplicate event ID was ignored without increasing the fan's interaction count; fan memory was retrieved and deleted; a lower-priority wave was rejected while the dance intent was active; stop control worked.
 - App is running at `http://127.0.0.1:8765` for local review.
 - TestClient emitted a Starlette deprecation warning about httpx transport, but all assertions passed.
 

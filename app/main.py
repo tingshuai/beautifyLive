@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import threading
+import time
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -53,7 +55,8 @@ ACTION_CATALOG = {
     "dance_b": {"label": "舞蹈 B", "type": "dance", "duration_sec": 20, "priority": 5, "interruptible": False, "enter_sec": 1, "exit_sec": 1.2, "gift": None, "asset": None},
 }
 
-state = {"running": False, "paused": False, "emergency_stopped": False, "current_action": "idle", "last_event_at": None, "viewer_count": None, "renderer": "disconnected", "speech": "disconnected", "stream": "disconnected"}
+state = {"running": False, "paused": False, "emergency_stopped": False, "current_action": "idle", "current_action_priority": 0, "current_action_interruptible": True, "action_until": None, "last_event_at": None, "viewer_count": None, "renderer": "disconnected", "speech": "disconnected", "stream": "disconnected"}
+state_lock = threading.RLock()
 
 
 def connect_db() -> sqlite3.Connection:
@@ -132,7 +135,8 @@ class EventInput(BaseModel):
 
 class ActionInput(BaseModel):
     action: str
-    source: Literal["operator", "gift_rule"] = "operator"
+    source: Literal["operator"] = "operator"
+    priority: int | None = Field(default=None, ge=0, le=5)
 
 
 class FanMemoryUpdate(BaseModel):
@@ -145,12 +149,32 @@ class FanMemoryUpdate(BaseModel):
         return [value.strip()[:80] for value in values if value.strip()][:20]
 
 
-def add_behavior(action: str, source: str, detail: str) -> dict:
-    with closing(connect_db()) as db:
-        db.execute("INSERT INTO behavior_log(created_at,action,source,detail) VALUES(?,?,?,?)", (now_iso(), action, source, detail[:500]))
-        db.commit()
-    state["current_action"] = action
-    return {"action": action, "source": source, "detail": detail, "at": now_iso()}
+def add_behavior(action: str, source: str, detail: str, priority: int | None = None, interruptible: bool | None = None) -> dict:
+    requested_priority = ACTION_CATALOG[action]["priority"] if priority is None else max(0, min(5, priority))
+    requested_interruptible = ACTION_CATALOG[action]["interruptible"] if interruptible is None else interruptible
+    with state_lock:
+        if state["emergency_stopped"] and action != "idle":
+            return {"accepted": False, "action": action, "source": source, "detail": "emergency stop is active", "current_action": "idle"}
+        current_action = state["current_action"]
+        action_until = state["action_until"]
+        active = current_action != "idle" and (action_until is None or action_until > time.time())
+        if active and requested_priority < state["current_action_priority"]:
+            return {"accepted": False, "action": action, "source": source, "detail": "deferred by higher-priority action", "current_action": current_action}
+        if active and not state["current_action_interruptible"] and requested_priority <= state["current_action_priority"]:
+            return {"accepted": False, "action": action, "source": source, "detail": "blocked by non-interruptible action", "current_action": current_action}
+        duration = ACTION_CATALOG[action]["duration_sec"]
+        action_until = time.time() + duration if duration else None
+        with closing(connect_db()) as db:
+            db.execute("INSERT INTO behavior_log(created_at,action,source,detail) VALUES(?,?,?,?)", (now_iso(), action, source, detail[:500]))
+            db.commit()
+        state.update(current_action=action, current_action_priority=requested_priority, current_action_interruptible=requested_interruptible, action_until=action_until)
+        return {"accepted": True, "action": action, "source": source, "priority": requested_priority, "interruptible": requested_interruptible, "detail": detail, "at": now_iso()}
+
+
+def expire_action() -> None:
+    with state_lock:
+        if state["current_action"] != "idle" and state["action_until"] is not None and state["action_until"] <= time.time():
+            state.update(current_action="idle", current_action_priority=0, current_action_interruptible=True, action_until=None)
 
 
 def event_decision(ev: EventInput) -> dict:
@@ -170,7 +194,10 @@ def event_decision(ev: EventInput) -> dict:
     elif ev.kind == "chat":
         reason = "chat recorded; LLM and TTS are not connected"
     if action:
-        add_behavior(action, "gift_rule" if ev.kind == "gift" else "operator", reason)
+        scheduled = add_behavior(action, "gift_rule" if ev.kind == "gift" else "operator", reason)
+        if not scheduled["accepted"]:
+            reason = scheduled["detail"]
+            action = None
     return {"action": action, "speech": None, "reason": reason}
 
 
@@ -186,12 +213,15 @@ def health():
 
 @app.get("/api/status")
 def get_status():
+    expire_action()
     with closing(connect_db()) as db:
         fans = db.execute("SELECT COUNT(*) n FROM fans").fetchone()["n"]
         events = db.execute("SELECT COUNT(*) n FROM event_log").fetchone()["n"]
         usage = db.execute("SELECT COALESCE(SUM(input_tokens),0) input, COALESCE(SUM(output_tokens),0) output, COUNT(*) calls FROM ai_usage").fetchone()
     llm_configured = bool(os.getenv("OPENAI_API_KEY") and os.getenv("OPENAI_DECISION_MODEL"))
-    return {**state, "fans_remembered": fans, "events_recorded": events, "llm": "configured_unverified" if llm_configured else "not_configured", "ai_usage": dict(usage), "voice_disclosure": "AI-generated voice when connected", "ai_disclosure": "This is an AI virtual host.", "data_dir": str(DATA_DIR)}
+    with state_lock:
+        current_state = dict(state)
+    return {**current_state, "fans_remembered": fans, "events_recorded": events, "llm": "configured_unverified" if llm_configured else "not_configured", "ai_usage": dict(usage), "voice_disclosure": "AI-generated voice when connected", "ai_disclosure": "This is an AI virtual host.", "data_dir": str(DATA_DIR)}
 
 
 @app.get("/api/actions/catalog")
@@ -243,8 +273,9 @@ def forget_fan(user_id: str):
 
 @app.post("/api/events")
 async def ingest_event(ev: EventInput):
-    if not state["running"] or state["paused"] or state["emergency_stopped"]:
-        raise HTTPException(409, "The session is not accepting events")
+    with state_lock:
+        if not state["running"] or state["paused"] or state["emergency_stopped"]:
+            raise HTTPException(409, "The session is not accepting events")
     if not ev.simulated:
         # Live platform sources must be registered adapters; clients cannot impersonate them.
         raise HTTPException(403, "Live events can only come from a registered platform adapter")
@@ -275,7 +306,10 @@ async def ingest_event(ev: EventInput):
                 "current_action": state["current_action"], "viewer_count": state["viewer_count"],
             }, fan_memory)
             decision = {**model_decision.model_dump(), "reason": "OpenAI structured decision passed local validation; renderer disconnected"}
-            add_behavior(model_decision.action, "llm", f"emotion={model_decision.emotion}; priority={model_decision.priority}")
+            scheduled = add_behavior(model_decision.action, "llm", f"emotion={model_decision.emotion}; priority={model_decision.priority}", model_decision.priority, model_decision.interruptible)
+            if not scheduled["accepted"]:
+                decision["action"] = None
+                decision["reason"] = scheduled["detail"]
             with closing(connect_db()) as db:
                 db.execute("INSERT INTO ai_usage(created_at,model,request_id,input_tokens,output_tokens) VALUES(?,?,?,?,?)", (now_iso(), usage_data["model"], usage_data["request_id"], usage_data["input_tokens"], usage_data["output_tokens"]))
                 db.commit()
@@ -305,26 +339,27 @@ def trigger_action(req: ActionInput):
         raise HTTPException(409, "Emergency stop is active")
     if req.action not in ACTION_CATALOG:
         raise HTTPException(422, "Action is not allowlisted")
-    return add_behavior(req.action, req.source, "operator selected action; renderer disconnected")
+    return add_behavior(req.action, req.source, "operator selected action intent; renderer disconnected", req.priority, True)
 
 
 @app.post("/api/control/{command}")
 def control(command: str):
-    if command == "start":
-        state.update(running=True, paused=False, emergency_stopped=False)
-    elif command == "pause":
-        if not state["running"]: raise HTTPException(409, "Session is not running")
-        state["paused"] = True
-    elif command == "resume":
-        if not state["running"] or state["emergency_stopped"]: raise HTTPException(409, "Session cannot resume")
-        state["paused"] = False
-    elif command == "stop":
-        state.update(running=False, paused=False, current_action="idle")
-    elif command == "emergency-stop":
-        state.update(running=False, paused=False, emergency_stopped=True, current_action="idle")
-        add_behavior("idle", "operator", "emergency stop")
-    else:
-        raise HTTPException(404, "Unknown control command")
+    with state_lock:
+        if command == "start":
+            state.update(running=True, paused=False, emergency_stopped=False)
+        elif command == "pause":
+            if not state["running"]: raise HTTPException(409, "Session is not running")
+            state["paused"] = True
+        elif command == "resume":
+            if not state["running"] or state["emergency_stopped"]: raise HTTPException(409, "Session cannot resume")
+            state["paused"] = False
+        elif command == "stop":
+            state.update(running=False, paused=False, current_action="idle", current_action_priority=0, current_action_interruptible=True, action_until=None)
+        elif command == "emergency-stop":
+            state.update(running=False, paused=False, emergency_stopped=True, current_action="idle", current_action_priority=0, current_action_interruptible=True, action_until=None)
+            add_behavior("idle", "operator", "emergency stop")
+        else:
+            raise HTTPException(404, "Unknown control command")
     return get_status()
 
 

@@ -32,6 +32,7 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 ## Stage 3 — Actions and expressions
 
 - [x] Catalog 10 baseline action IDs and metadata.
+- [x] Resolve concurrent action intents using priority, interruptibility and configured duration.
 - [ ] Load licensed action media and verify smooth transitions.
 - [ ] Exercise interruption and priority scheduling with rendered output.
 
