@@ -90,6 +90,23 @@ class ControlPlaneTests(unittest.TestCase):
         self.assertEqual(status["current_action"], "dance_a")
         self.assertFalse(status["current_action_interruptible"])
 
+    def test_persona_and_gift_rules_are_persistent_and_allowlisted(self):
+        profile = self.client.put("/api/settings/profile", json={
+            "display_name": "小云", "persona": "亲切、简短，不索取礼物。",
+            "voice_provider": "unconfigured", "voice_id": "",
+        })
+        self.assertEqual(profile.status_code, 200)
+        self.assertEqual(self.client.get("/api/settings/profile").json()["display_name"], "小云")
+        valid = self.client.put("/api/settings/gifts", json={"mappings": {"星星礼物": "nod"}})
+        self.assertEqual(valid.status_code, 200)
+        invalid = self.client.put("/api/settings/gifts", json={"mappings": {"危险礼物": "run_shell"}})
+        self.assertEqual(invalid.status_code, 422)
+        self.client.post("/api/control/start").raise_for_status()
+        event = self.client.post("/api/events", json={
+            "kind": "gift", "user_id": "viewer-6", "content": "星星礼物", "simulated": True,
+        }).json()
+        self.assertEqual(event["decision"]["action"], "nod")
+
     def test_openai_adapter_validates_structured_decision(self):
         from app import decision_engine
 
@@ -104,8 +121,10 @@ class ControlPlaneTests(unittest.TestCase):
         }
 
         async def run():
-            with patch.dict("os.environ", {"OPENAI_API_KEY": "test-only", "OPENAI_DECISION_MODEL": "unit-test-model"}), patch.object(decision_engine, "_post_response", return_value=response):
-                return await decision_engine.decide({"kind": "chat", "content": "晚上好"}, {"known": False})
+            with patch.dict("os.environ", {"OPENAI_API_KEY": "test-only", "OPENAI_DECISION_MODEL": "unit-test-model"}), patch.object(decision_engine, "_post_response", return_value=response) as post:
+                result = await decision_engine.decide({"kind": "chat", "content": "晚上好"}, {"known": False}, {"persona": "温和亲切，回答简短。"})
+                self.assertIn("温和亲切", post.call_args.args[3])
+                return result
 
         import asyncio
         decision, usage = asyncio.run(run())

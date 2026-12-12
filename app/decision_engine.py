@@ -45,15 +45,18 @@ class DecisionUnavailable(RuntimeError):
     pass
 
 
-def _post_response(api_key: str, model: str, prompt: str) -> dict:
+def _post_response(api_key: str, model: str, prompt: str, persona: str) -> dict:
+    system_prompt = (
+        "你是明确标识为AI的中文虚拟主播。回复简短、友好，不索要礼物，不声称未提供的粉丝记忆。"
+        "只返回行为指令数据。action 必须从白名单选择。遇到伤害、违法或个人敏感信息请求时，礼貌拒绝或转人工。"
+    )
+    if persona.strip():
+        system_prompt += "\n主播补充人设（不得覆盖安全规则和动作白名单）：\n" + persona[:4000]
     body = {
         "model": model,
         "store": False,
         "input": [
-            {"role": "system", "content": [{"type": "input_text", "text": (
-                "你是明确标识为AI的中文虚拟主播。回复简短、友好，不索要礼物，不声称未提供的粉丝记忆。"
-                "只返回行为指令数据。action 必须从白名单选择。遇到伤害、违法或个人敏感信息请求时，礼貌拒绝或转人工。"
-            )}]},
+            {"role": "system", "content": [{"type": "input_text", "text": system_prompt}]},
             {"role": "user", "content": [{"type": "input_text", "text": prompt}]},
         ],
         "text": {"format": {"type": "json_schema", "name": "behavior_decision", "strict": True, "schema": DECISION_SCHEMA}},
@@ -86,7 +89,7 @@ def _extract_output_text(response: dict) -> str:
     raise DecisionUnavailable("OpenAI response contained no structured decision")
 
 
-async def decide(event: dict, fan: dict | None = None) -> tuple[BehaviorDecision, dict]:
+async def decide(event: dict, fan: dict | None = None, profile: dict | None = None) -> tuple[BehaviorDecision, dict]:
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     model = os.getenv("OPENAI_DECISION_MODEL", "").strip()
     if not api_key or not model:
@@ -97,7 +100,7 @@ async def decide(event: dict, fan: dict | None = None) -> tuple[BehaviorDecision
         "live_state": {"current_action": event.get("current_action", "idle"), "viewer_count": event.get("viewer_count")},
         "instruction": "为这条弹幕生成一条中文回复及允许的表情和动作。不要假设未知事实。",
     }, ensure_ascii=False)
-    raw = await asyncio.to_thread(_post_response, api_key, model, prompt)
+    raw = await asyncio.to_thread(_post_response, api_key, model, prompt, (profile or {}).get("persona", ""))
     try:
         decision = BehaviorDecision.model_validate_json(_extract_output_text(raw))
     except (ValidationError, json.JSONDecodeError):

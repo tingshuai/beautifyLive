@@ -14,6 +14,7 @@
     <a class="nav active" href="#overview"><span>◫</span>直播总览</a>
     <a class="nav" href="#events"><span>◎</span>互动事件</a>
     <a class="nav" href="#actions"><span>✳</span>动作控制</a>
+    <a class="nav" href="#settings"><span>⚙</span>主播设置</a>
     <a class="nav" href="#memory"><span>⌕</span>观众记忆</a>
     <a class="nav" href="#logs"><span>≡</span>运行日志</a>
     <div class="sidebar-bottom"><div class="local-dot"></div><div><strong>本机控制面板</strong><small>仅本地服务 · 127.0.0.1</small></div></div>
@@ -35,6 +36,8 @@
           <div class="status-row"><span class="status-icon green">◉</span><div><b>推流输出</b><small>OBS / 平台</small></div><span class="status-chip disconnected"><i></i>离线</span></div>
         </div><div class="status-foot"><span>当前动作</span><strong id="current-action">自然待机</strong></div></section>
       </div>
+
+      <section class="panel settings-panel" id="settings"><div class="panel-head"><div><div class="panel-title">主播人设与互动规则</div><div class="panel-hint">保存的配置会持久化到本机，不代表关联的语音服务已经接通</div></div><span class="icon-muted">⚙</span></div><div class="settings-grid"><form class="settings-card" onsubmit="saveProfile(event)"><h3>主播人设</h3><label>显示名称<input id="profile-name" maxlength="64" placeholder="填写主播名称" /></label><label>人设说明<textarea id="profile-persona" maxlength="4000" rows="4" placeholder="填写语气、兴趣边界和互动风格"></textarea></label><div class="inline-fields"><label>语音供应方<select id="voice-provider"><option value="unconfigured">未配置</option><option value="openai_realtime">OpenAI Realtime</option><option value="open_source">本地开源引擎</option></select></label><label>声音 ID<input id="voice-id" maxlength="128" placeholder="可留空" /></label></div><button class="button secondary" type="submit">保存人设</button></form><form class="settings-card" onsubmit="saveGiftRules(event)"><h3>礼物与动作映射</h3><label>JSON 映射<textarea id="gift-rules" rows="7" spellcheck="false" placeholder="{&#10;  &quot;爱心礼物&quot;: &quot;heart&quot;,&#10;  &quot;火箭&quot;: &quot;dance_a&quot;&#10;}"></textarea></label><div class="settings-note">礼物名称精确匹配；无匹配时使用本地默认规则。可用动作 ID：<span>idle, wave, smile, shy, surprised, heart, nod, shake, dance_a, dance_b</span></div><button class="button secondary" type="submit">保存礼物规则</button></form></div></section>
 
       <div class="metric-grid"><div class="metric panel"><div class="metric-top"><span>直播间人数</span><span class="metric-icon violet">◉</span></div><div class="metric-value" id="viewer-count">—</div><div class="metric-foot">未接入平台事件</div></div><div class="metric panel"><div class="metric-top"><span>已记录事件</span><span class="metric-icon blue">⌁</span></div><div class="metric-value" id="event-count">0</div><div class="metric-foot">本地 SQLite 持久化</div></div><div class="metric panel"><div class="metric-top"><span>记忆观众</span><span class="metric-icon pink">♧</span></div><div class="metric-value" id="fan-count">0</div><div class="metric-foot">互动后写入</div></div><div class="metric panel"><div class="metric-top"><span>API 费用</span><span class="metric-icon green">◇</span></div><div class="metric-value">—</div><div class="metric-foot">未连接付费服务</div></div></div>
 

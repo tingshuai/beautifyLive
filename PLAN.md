@@ -26,6 +26,7 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 - [x] Define and validate the structured action schema and whitelist.
 - [x] Add deterministic gift-to-action dispatch.
 - [x] Implement server-side OpenAI Responses API calls with strict JSON Schema and local validation.
+- [x] Manage and pass the operator-edited persona to the decision adapter.
 - [ ] Supply an API key/model and verify live responses.
 - [ ] Verify memory-grounded returning-fan responses.
 
@@ -46,6 +47,7 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 ## Stage 5 — Dashboard and OBS
 
 - [x] Deliver local operator controls, event simulator, action trigger, fan lookup and logs.
+- [x] Add local persona and exact gift/action mapping editor.
 - [ ] Add renderer preview, host resource metrics and cost reporting.
 - [ ] Connect OBS and verify captured output.
 

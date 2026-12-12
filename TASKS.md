@@ -8,8 +8,9 @@
 - [x] Fan memory update and forget controls
 - [x] Safe action schema and deterministic gift rules
 - [x] Priority/interruptibility scheduler for action intent
+- [x] Persona editor and persisted gift/action mapping editor
 - [x] Runtime HTTP smoke verification
-- [x] Automated control-plane tests (7 passed)
+- [x] Automated control-plane tests (8 passed)
 - [ ] Obtain authorized adult avatar and dance/talking media
 - [ ] Connect a licensed low-latency Chinese TTS / avatar pipeline
 - [x] Implement the OpenAI Responses decision adapter and test schema validation with mocked responses

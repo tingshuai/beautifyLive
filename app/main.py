@@ -103,6 +103,16 @@ def init_db() -> None:
                 input_tokens INTEGER,
                 output_tokens INTEGER
             );
+            CREATE TABLE IF NOT EXISTS app_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS gift_rules (
+                gift_name TEXT PRIMARY KEY,
+                action TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
         """)
         event_columns = {row["name"] for row in db.execute("PRAGMA table_info(event_log)")}
         if "event_id" not in event_columns:
@@ -149,6 +159,27 @@ class FanMemoryUpdate(BaseModel):
         return [value.strip()[:80] for value in values if value.strip()][:20]
 
 
+class HostProfileInput(BaseModel):
+    display_name: str = Field(default="", max_length=64)
+    persona: str = Field(default="", max_length=4000)
+    voice_provider: Literal["unconfigured", "openai_realtime", "open_source"] = "unconfigured"
+    voice_id: str = Field(default="", max_length=128)
+
+    @field_validator("display_name", "persona", "voice_id")
+    @classmethod
+    def trim_profile_values(cls, value: str) -> str:
+        return value.strip()
+
+
+class GiftRulesInput(BaseModel):
+    mappings: dict[str, str] = Field(max_length=100)
+
+    @field_validator("mappings")
+    @classmethod
+    def clean_gift_names(cls, values: dict[str, str]) -> dict[str, str]:
+        return {name.strip()[:80]: action for name, action in values.items() if name.strip()}
+
+
 def add_behavior(action: str, source: str, detail: str, priority: int | None = None, interruptible: bool | None = None) -> dict:
     requested_priority = ACTION_CATALOG[action]["priority"] if priority is None else max(0, min(5, priority))
     requested_interruptible = ACTION_CATALOG[action]["interruptible"] if interruptible is None else interruptible
@@ -182,7 +213,11 @@ def event_decision(ev: EventInput) -> dict:
     reason = "logged; no speech engine or model is connected"
     if ev.kind == "gift":
         content = ev.content.casefold()
-        if any(word in content for word in ("舞蹈", "dance", "火箭", "嘉年华")):
+        with closing(connect_db()) as db:
+            custom = db.execute("SELECT action FROM gift_rules WHERE gift_name=? COLLATE NOCASE", (ev.content.strip(),)).fetchone()
+        if custom and custom["action"] in ACTION_CATALOG:
+            action = custom["action"]
+        elif any(word in content for word in ("舞蹈", "dance", "火箭", "嘉年华")):
             action = "dance_a"
         elif any(word in content for word in ("爱心", "玫瑰", "heart")):
             action = "heart"
@@ -227,6 +262,41 @@ def get_status():
 @app.get("/api/actions/catalog")
 def catalog():
     return {"actions": ACTION_CATALOG, "renderer_connected": False}
+
+
+@app.get("/api/settings/profile")
+def get_profile():
+    with closing(connect_db()) as db:
+        row = db.execute("SELECT value FROM app_settings WHERE key='host_profile'").fetchone()
+    return json.loads(row["value"]) if row else {"display_name": "", "persona": "", "voice_provider": "unconfigured", "voice_id": ""}
+
+
+@app.put("/api/settings/profile")
+def save_profile(profile: HostProfileInput):
+    payload = profile.model_dump()
+    with closing(connect_db()) as db:
+        db.execute("INSERT INTO app_settings(key,value,updated_at) VALUES('host_profile',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at", (json.dumps(payload, ensure_ascii=False), now_iso()))
+        db.commit()
+    return payload
+
+
+@app.get("/api/settings/gifts")
+def get_gift_rules():
+    with closing(connect_db()) as db:
+        rows = db.execute("SELECT gift_name,action FROM gift_rules ORDER BY gift_name COLLATE NOCASE").fetchall()
+    return {"mappings": {row["gift_name"]: row["action"] for row in rows}}
+
+
+@app.put("/api/settings/gifts")
+def save_gift_rules(rules: GiftRulesInput):
+    invalid = sorted({action for action in rules.mappings.values() if action not in ACTION_CATALOG})
+    if invalid:
+        raise HTTPException(422, f"Unknown action IDs: {', '.join(invalid)}")
+    with closing(connect_db()) as db:
+        db.execute("DELETE FROM gift_rules")
+        db.executemany("INSERT INTO gift_rules(gift_name,action,updated_at) VALUES(?,?,?)", [(name, action, now_iso()) for name, action in rules.mappings.items()])
+        db.commit()
+    return get_gift_rules()
 
 
 @app.get("/api/logs")
@@ -301,10 +371,11 @@ async def ingest_event(ev: EventInput):
             if fan_row:
                 fan_memory = dict(fan_row)
                 fan_memory["interests"] = json.loads(fan_memory["interests"])
+            profile = get_profile()
             model_decision, usage_data = await decide({
                 "kind": ev.kind, "content": ev.content, "nickname": ev.nickname,
                 "current_action": state["current_action"], "viewer_count": state["viewer_count"],
-            }, fan_memory)
+            }, fan_memory, profile)
             decision = {**model_decision.model_dump(), "reason": "OpenAI structured decision passed local validation; renderer disconnected"}
             scheduled = add_behavior(model_decision.action, "llm", f"emotion={model_decision.emotion}; priority={model_decision.priority}", model_decision.priority, model_decision.interruptible)
             if not scheduled["accepted"]:
