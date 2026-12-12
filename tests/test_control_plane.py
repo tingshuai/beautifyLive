@@ -8,6 +8,7 @@ import json
 import sys
 import types
 from contextlib import closing
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -458,6 +459,81 @@ class ControlPlaneTests(unittest.TestCase):
             self.assertFalse(muted["accepting"])
             self.assertEqual(muted["items"], [])
 
+    def test_autonomous_topic_requires_opt_in_and_speaks_only_after_quiet_period(self):
+        from app.decision_engine import BehaviorDecision
+
+        self.assertFalse(self.client.get("/api/settings/operations").json()["autonomous_topics_enabled"])
+        disabled = asyncio.run(main.run_autonomous_operation_tick())
+        self.assertEqual(disabled["reason"], "disabled")
+        self.client.post("/api/control/start").raise_for_status()
+        self.client.put("/api/settings/profile", json={"voice_provider": "windows_sapi", "voice_id": "test", "persona": "友好、简短"}).raise_for_status()
+        self.client.put("/api/settings/operations", json={"autonomous_topics_enabled": True, "idle_after_seconds": 30, "topic_cooldown_seconds": 60}).raise_for_status()
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "", "OPENAI_DECISION_MODEL": ""}):
+            self.assertEqual(self.client.get("/api/operations/status").json()["reason"], "decision credentials are not configured")
+        main.state["last_event_at"] = (datetime.now(timezone.utc) - timedelta(seconds=180)).isoformat()
+        calls = []
+        audio_dir = Path(self.tempdir.name) / "audio"
+        audio_dir.mkdir()
+
+        async def fake_decide(event, fan, profile):
+            calls.append(event)
+            return BehaviorDecision(speech="最近天气转凉了，大家喜欢什么季节呢？", emotion="calm", expression="smile", action="smile", voice_style="gentle", priority=1, interruptible=True), {"model": "unit-test", "request_id": "req-topic", "input_tokens": 10, "output_tokens": 12}
+
+        def fake_synthesize(_text, _voice):
+            filename = "a" * 32 + ".wav"
+            (audio_dir / filename).write_bytes(b"RIFF-topic-test")
+            return filename
+
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key", "OPENAI_DECISION_MODEL": "test-model"}), patch("app.main.platform.system", return_value="Windows"), patch("app.decision_engine.decide", new=fake_decide), patch("app.speech.AUDIO_DIR", audio_dir), patch("app.speech.synthesize_windows_sapi", side_effect=fake_synthesize):
+            result = asyncio.run(main.run_autonomous_operation_tick())
+            main.state["last_event_at"] = (datetime.now(timezone.utc) - timedelta(seconds=120)).isoformat()
+            cooldown = asyncio.run(main.run_autonomous_operation_tick())
+
+        self.assertTrue(result["created"])
+        self.assertEqual(result["speech"], "最近天气转凉了，大家喜欢什么季节呢？")
+        self.assertEqual(calls[0]["kind"], "host_topic")
+        self.assertEqual(cooldown["reason"], "autonomous topic cooldown is active")
+        with closing(main.connect_db()) as db:
+            topic = db.execute("SELECT kind,user_id,simulated,content,decision FROM event_log WHERE kind='host_topic'").fetchone()
+        self.assertIsNone(topic["user_id"])
+        self.assertFalse(topic["simulated"])
+        self.assertIn("audio_url", json.loads(topic["decision"]))
+
+    def test_autonomous_topic_is_discarded_when_audience_activity_returns(self):
+        from app.decision_engine import BehaviorDecision
+
+        self.client.post("/api/control/start").raise_for_status()
+        self.client.put("/api/settings/profile", json={"voice_provider": "windows_sapi", "voice_id": "test", "persona": ""}).raise_for_status()
+        self.client.put("/api/settings/operations", json={"autonomous_topics_enabled": True, "idle_after_seconds": 30, "topic_cooldown_seconds": 60}).raise_for_status()
+        main.state["last_event_at"] = (datetime.now(timezone.utc) - timedelta(seconds=180)).isoformat()
+        started = asyncio.Event()
+        release = asyncio.Event()
+        synth_called = []
+
+        async def fake_decide(_event, _fan, _profile):
+            started.set()
+            await release.wait()
+            return BehaviorDecision(speech="来聊聊最近喜欢的电影吧。", emotion="calm", expression="smile", action="smile", voice_style="gentle", priority=1, interruptible=True), {"model": "unit-test", "request_id": "req-stale", "input_tokens": 1, "output_tokens": 1}
+
+        def fake_synthesize(*_args):
+            synth_called.append(True)
+            return "b" * 32 + ".wav"
+
+        async def scenario():
+            with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key", "OPENAI_DECISION_MODEL": "test-model"}), patch("app.main.platform.system", return_value="Windows"), patch("app.decision_engine.decide", new=fake_decide), patch("app.speech.synthesize_windows_sapi", side_effect=fake_synthesize):
+                task = asyncio.create_task(main.run_autonomous_operation_tick())
+                await started.wait()
+                main.state["last_event_at"] = main.now_iso()
+                release.set()
+                return await task
+
+        result = asyncio.run(scenario())
+        self.assertFalse(result["created"])
+        self.assertEqual(result["reason"], "audience activity resumed during topic generation")
+        self.assertEqual(synth_called, [])
+        with closing(main.connect_db()) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) AS n FROM event_log WHERE kind='host_topic'").fetchone()["n"], 0)
+
     def test_retention_is_opt_in_and_purges_expired_memory(self):
         old = "2000-01-01T00:00:00+00:00"
         with closing(main.connect_db()) as db:
@@ -492,6 +568,10 @@ class ControlPlaneTests(unittest.TestCase):
                 result = await decision_engine.decide({"kind": "chat", "content": "晚上好"}, {"known": False, "recent_interactions": [{"kind": "chat", "content": "喜欢旅行"}]}, {"persona": "温和亲切，回答简短。"})
                 self.assertIn("温和亲切", post.call_args.args[3])
                 self.assertIn("喜欢旅行", post.call_args.args[2])
+                host, _ = await decision_engine.decide({"kind": "host_topic", "recent_topics": ["大家喜欢春天还是秋天？"]}, None, {"persona": "温和亲切"})
+                host_prompt = post.call_args.args[2]
+                self.assertIn("大家喜欢春天还是秋天", host_prompt)
+                self.assertIn("不要假装观众说过话", host_prompt)
                 return result
 
         import asyncio

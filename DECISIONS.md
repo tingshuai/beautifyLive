@@ -112,3 +112,9 @@ References:
 References:
 - [OBS Remote Control Guide](https://obsproject.com/kb/remote-control-guide)
 - [OBS Studio downloads](https://obsproject.com/download/)
+
+## 2026-12-12 — Opt-in quiet-room topics
+
+- Add an ASGI-managed operations loop that can open a host-generated topic after a configurable quiet period. Keep the feature off by default; require both an OpenAI decision model and an OS-compatible speech provider before requesting a topic, so it does not spend API tokens on speech it cannot deliver.
+- Store the host topic as its own `host_topic` event with no viewer ID, include it in the OBS audio output queue, enforce a cooldown, limit self-topic actions to idle/smile/nod/wave, and discard a result if a new audience event arrives during generation. Persist token counts for every completed decision request, including stale results.
+- Live topic quality, cost, and playback remain unverified until the operator configures API access and connects OBS.

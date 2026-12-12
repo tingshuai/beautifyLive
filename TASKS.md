@@ -15,12 +15,13 @@
 - [x] Ground configured chat decisions in stored fan memory and recent logged interactions
 - [x] Opt-in memory/event retention policy and daily expiry purge
 - [x] Runtime HTTP smoke verification
-- [x] Automated control-plane, Windows SAPI, mocked Realtime audio, OBS, audio-output queue and YouTube adapter tests (25 Windows tests passed; 24 passed and one platform-specific skip under WSL)
+- [x] Automated control-plane, Windows SAPI, mocked Realtime audio, OBS audio-output queue, autonomous quiet-room operations and YouTube adapter tests (27 Windows tests passed; 26 passed and one platform-specific skip under WSL)
 - [x] Create an original fictional adult avatar portrait and document provenance
 - [x] Run a licensed talking-head renderer on CPU and AMD DirectML against the original avatar and local Chinese speech; verify ONNX kernel placement, retain the improved offline sample, and record actual speed
 - [x] Add an authenticated OBS WebSocket status adapter and verify it against a local OBS 33.0.3 instance
 - [x] Add allowlisted local OBS recording controls and dashboard state/buttons; adapter command and API behavior are mock-tested
 - [x] Add an OBS browser-source audio output page with event cursor, no replay, simulated-event filtering and session-pause muting
+- [x] Add opt-in autonomous host topics after a configurable quiet period, with speech gates, repeat cooldowns and stale-decision suppression
 - [ ] Verify recording-control endpoints against a connected local OBS instance
 - [x] Record the offline avatar sample in OBS with an AI disclosure overlay; probe the finalized 1080×1920, 25 fps H.264/AAC output
 - [x] Evaluate the Mynah full-stack avatar candidate: Windows Go tests and core build pass; worker/admin runtime remains unverified without GPU and PostgreSQL

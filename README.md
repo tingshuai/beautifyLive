@@ -46,6 +46,7 @@ The first official live-event adapter reads new YouTube Live Chat messages with 
 - `POST /api/control/{start|pause|resume|stop|emergency-stop}`
 - `GET /api/obs/status`, `POST /api/obs/recording` (`start|pause|resume|stop`)
 - `GET /output`, `GET /api/output/cursor`, `GET /api/output/audio` (audio-only OBS Browser Source)
+- `GET/PUT /api/settings/operations`, `GET /api/operations/status`
 - `GET /api/platforms/youtube/status`, `POST /api/platforms/youtube/start`, `POST /api/platforms/youtube/stop`
 - `GET /api/fans/{user_id}`
 - `PUT /api/fans/{user_id}/memory`
@@ -54,6 +55,8 @@ The first official live-event adapter reads new YouTube Live Chat messages with 
 The API schema is visible at [http://127.0.0.1:8765/docs](http://127.0.0.1:8765/docs).
 
 The dashboard also saves a persona and exact gift-to-action mappings locally. The Windows SAPI provider and Microsoft Chinese voices are functional. To use OpenAI Realtime speech, select its provider, set `OPENAI_API_KEY` in the server `.env`, and optionally set `OPENAI_VOICE_MODEL` (defaults to `gpt-realtime-2.1-mini`) and a supported voice ID such as `marin` or `cedar`. Realtime audio generation uses paid API usage. The open-source model tested on this CPU was too slow for interactive use.
+
+The quiet-room operations panel supports opt-in autonomous host topics. It stays disabled by default and makes no model call until enabled. After the configured idle period, it requires both an OpenAI decision model and a speech provider that works on the current OS; topic speech is sent through the OBS audio browser source. Audience activity arriving during generation cancels that stale topic, and a cooldown limits repetition. Model tokens are counted in local metrics. No live decision has been tested without operator credentials.
 
 Event IDs are deduplicated. Automatic repeat welcomes, same-viewer gift actions, and model-selected actions have separate cooldowns; operator-triggered actions remain under the operator's control.
 

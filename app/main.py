@@ -7,7 +7,8 @@ import platform
 import sqlite3
 import threading
 import time
-from contextlib import closing
+import uuid
+from contextlib import asynccontextmanager, closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
@@ -41,7 +42,20 @@ def load_local_env() -> None:
 
 load_local_env()
 
-app = FastAPI(title="AI Virtual Livestream Control", version="0.1.0")
+@asynccontextmanager
+async def app_lifespan(_app):
+    runner = asyncio.create_task(_operations_loop())
+    try:
+        yield
+    finally:
+        runner.cancel()
+        try:
+            await runner
+        except asyncio.CancelledError:
+            pass
+
+
+app = FastAPI(title="AI Virtual Livestream Control", version="0.1.0", lifespan=app_lifespan)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 app.mount("/assets", StaticFiles(directory=ROOT / "assets"), name="assets")
 
@@ -61,6 +75,7 @@ ACTION_CATALOG = {
 state = {"running": False, "paused": False, "emergency_stopped": False, "current_action": "idle", "current_action_priority": 0, "current_action_interruptible": True, "action_until": None, "last_event_at": None, "viewer_count": None, "renderer": "disconnected", "speech": "disconnected", "stream": "disconnected"}
 state_lock = threading.RLock()
 youtube_poller = None
+autonomous_topic_busy = threading.Lock()
 
 
 def connect_db() -> sqlite3.Connection:
@@ -193,6 +208,12 @@ class GiftRulesInput(BaseModel):
 
 class PrivacySettingsInput(BaseModel):
     retention_days: int = Field(default=0, ge=0, le=3650)
+
+
+class OperationsSettingsInput(BaseModel):
+    autonomous_topics_enabled: bool = False
+    idle_after_seconds: int = Field(default=120, ge=30, le=3600)
+    topic_cooldown_seconds: int = Field(default=300, ge=60, le=7200)
 
 
 class SpeechPreviewInput(BaseModel):
@@ -553,6 +574,114 @@ def read_privacy_settings() -> dict:
     return json.loads(row["value"]) if row else {"retention_days": 0}
 
 
+def read_operations_settings() -> dict:
+    with closing(connect_db()) as db:
+        row = db.execute("SELECT value FROM app_settings WHERE key='operations_settings'").fetchone()
+    return OperationsSettingsInput.model_validate_json(row["value"]).model_dump() if row else OperationsSettingsInput().model_dump()
+
+
+async def run_autonomous_operation_tick() -> dict:
+    settings = read_operations_settings()
+    if not settings["autonomous_topics_enabled"]:
+        return {"created": False, "reason": "disabled"}
+    if not os.getenv("OPENAI_API_KEY", "").strip() or not os.getenv("OPENAI_DECISION_MODEL", "").strip():
+        return {"created": False, "reason": "decision credentials are not configured"}
+    profile = get_profile()
+    voice_provider = profile.get("voice_provider")
+    voice_ready = (voice_provider == "windows_sapi" and platform.system() == "Windows") or (voice_provider == "openai_realtime" and bool(os.getenv("OPENAI_API_KEY", "").strip()))
+    if not voice_ready:
+        return {"created": False, "reason": "a working speech provider is not configured"}
+    if not autonomous_topic_busy.acquire(blocking=False):
+        return {"created": False, "reason": "a topic decision is already in progress"}
+
+    try:
+        with state_lock:
+            if not state["running"] or state["paused"] or state["emergency_stopped"]:
+                return {"created": False, "reason": "session is not accepting autonomous speech"}
+            idle_since = state.get("last_event_at")
+        if not idle_since:
+            return {"created": False, "reason": "session idle timer has not started"}
+        now = time.time()
+        idle_age = now - datetime.fromisoformat(idle_since).timestamp()
+        if idle_age < settings["idle_after_seconds"]:
+            return {"created": False, "reason": "room has not been quiet long enough"}
+
+        with closing(connect_db()) as db:
+            recent_rows = db.execute("SELECT created_at,content FROM event_log WHERE kind='host_topic' ORDER BY id DESC LIMIT 5").fetchall()
+        if recent_rows:
+            last_topic_at = datetime.fromisoformat(recent_rows[0]["created_at"]).timestamp()
+            if now - last_topic_at < settings["topic_cooldown_seconds"]:
+                return {"created": False, "reason": "autonomous topic cooldown is active"}
+
+        from .decision_engine import decide
+
+        model_decision, usage_data = await decide({
+            "kind": "host_topic",
+            "content": "",
+            "nickname": "AI 主播",
+            "current_action": state["current_action"],
+            "viewer_count": state["viewer_count"],
+            "recent_topics": [row["content"] for row in reversed(recent_rows)],
+        }, None, profile)
+        with closing(connect_db()) as db:
+            db.execute("INSERT INTO ai_usage(created_at,model,request_id,input_tokens,output_tokens) VALUES(?,?,?,?,?)", (now_iso(), usage_data["model"], usage_data["request_id"], usage_data["input_tokens"], usage_data["output_tokens"]))
+            db.commit()
+        if not model_decision.speech.strip():
+            return {"created": False, "reason": "decision contained no speech"}
+        if model_decision.action not in ("idle", "smile", "nod", "wave"):
+            model_decision = model_decision.model_copy(update={"action": "idle", "priority": 0, "interruptible": True})
+
+        with state_lock:
+            session_still_idle = state["running"] and not state["paused"] and not state["emergency_stopped"] and state.get("last_event_at") == idle_since
+        if not session_still_idle:
+            return {"created": False, "reason": "audience activity resumed during topic generation"}
+
+        from .speech import AUDIO_DIR, SpeechUnavailable, synthesize_openai_realtime, synthesize_windows_sapi
+
+        try:
+            synthesize = synthesize_windows_sapi if voice_provider == "windows_sapi" else synthesize_openai_realtime
+            audio_filename = await asyncio.to_thread(synthesize, model_decision.speech, profile.get("voice_id", ""))
+        except SpeechUnavailable as exc:
+            return {"created": False, "reason": f"speech synthesis failed: {exc}"}
+
+        audio_url = f"/api/audio/{audio_filename}"
+        created = now_iso()
+        event_id = f"host-topic:{uuid.uuid4().hex}"
+        decision = {**model_decision.model_dump(), "audio_url": audio_url, "reason": "autonomous topic after configured quiet period; renderer disconnected"}
+        with state_lock:
+            session_still_idle = state["running"] and not state["paused"] and not state["emergency_stopped"] and state.get("last_event_at") == idle_since
+            if not session_still_idle:
+                action_result = None
+            else:
+                action_result = add_behavior(model_decision.action, "autonomous_topic", "AI opened a quiet-room topic", model_decision.priority, model_decision.interruptible)
+                if not action_result["accepted"]:
+                    decision.update(action=None, reason=f"topic spoken; action omitted: {action_result['detail']}")
+                with closing(connect_db()) as db:
+                    db.execute("INSERT INTO event_log(event_id,created_at,kind,user_id,nickname,content,simulated,decision) VALUES(?,?,?,?,?,?,?,?)", (event_id, created, "host_topic", None, profile.get("display_name") or "AI 虚拟主播", model_decision.speech, 0, json.dumps(decision, ensure_ascii=False)))
+                    db.commit()
+                state["last_event_at"] = created
+                state["speech"] = "ready"
+        if not session_still_idle:
+            try:
+                (AUDIO_DIR / audio_filename).unlink(missing_ok=True)
+            except OSError:
+                pass
+            return {"created": False, "reason": "audience activity resumed during speech synthesis"}
+        return {"created": True, "event_id": event_id, "speech": model_decision.speech, "audio_url": audio_url}
+    finally:
+        autonomous_topic_busy.release()
+
+
+async def _operations_loop() -> None:
+    while True:
+        await asyncio.sleep(2)
+        try:
+            await run_autonomous_operation_tick()
+        except Exception:
+            # Never let the background task terminate or expose provider details in operator status.
+            continue
+
+
 def purge_expired_memory(force: bool = False) -> dict:
     retention_days = read_privacy_settings()["retention_days"]
     if retention_days == 0:
@@ -614,6 +743,51 @@ def save_privacy(settings: PrivacySettingsInput):
         db.execute("INSERT INTO app_settings(key,value,updated_at) VALUES('privacy_settings',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at", (json.dumps(settings.model_dump()), now_iso()))
         db.commit()
     return settings.model_dump()
+
+
+@app.get("/api/settings/operations")
+def get_operations():
+    return read_operations_settings()
+
+
+@app.put("/api/settings/operations")
+def save_operations(settings: OperationsSettingsInput):
+    payload = settings.model_dump()
+    with closing(connect_db()) as db:
+        db.execute("INSERT INTO app_settings(key,value,updated_at) VALUES('operations_settings',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at", (json.dumps(payload), now_iso()))
+        db.commit()
+    return payload
+
+
+@app.get("/api/operations/status")
+def operations_status():
+    settings = read_operations_settings()
+    profile = get_profile()
+    with state_lock:
+        running = state["running"] and not state["paused"] and not state["emergency_stopped"]
+        last_event = state.get("last_event_at")
+    voice_provider = profile.get("voice_provider")
+    voice_ready = (voice_provider == "windows_sapi" and platform.system() == "Windows") or (voice_provider == "openai_realtime" and bool(os.getenv("OPENAI_API_KEY", "").strip()))
+    decision_ready = bool(os.getenv("OPENAI_API_KEY", "").strip() and os.getenv("OPENAI_DECISION_MODEL", "").strip())
+    quiet_for = max(0, int(time.time() - datetime.fromisoformat(last_event).timestamp())) if last_event else 0
+    with closing(connect_db()) as db:
+        latest_topic = db.execute("SELECT created_at FROM event_log WHERE kind='host_topic' ORDER BY id DESC LIMIT 1").fetchone()
+    cooldown_remaining = max(0, int(settings["topic_cooldown_seconds"] - (time.time() - datetime.fromisoformat(latest_topic["created_at"]).timestamp()))) if latest_topic else 0
+    if not settings["autonomous_topics_enabled"]:
+        reason = "disabled"
+    elif not running:
+        reason = "session is not running"
+    elif not decision_ready:
+        reason = "decision credentials are not configured"
+    elif not voice_ready:
+        reason = "a working speech provider is not configured"
+    elif quiet_for < settings["idle_after_seconds"]:
+        reason = "waiting for the quiet period"
+    elif cooldown_remaining:
+        reason = "autonomous topic cooldown is active"
+    else:
+        reason = "ready to open a quiet-room topic"
+    return {**settings, "session_running": running, "decision_ready": decision_ready, "voice_ready": voice_ready, "quiet_for_seconds": quiet_for, "cooldown_remaining_seconds": cooldown_remaining, "reason": reason}
 
 
 @app.post("/api/maintenance/purge")
@@ -678,6 +852,11 @@ async def _ingest_event(ev: EventInput, registered_adapter: bool) -> dict:
         raise HTTPException(403, "Live events can only come from a registered platform adapter")
     if ev.kind != "viewer_count" and not ev.user_id:
         raise HTTPException(422, "user_id is required for audience events")
+    created = now_iso()
+    if ev.kind != "viewer_count":
+        # Reset the quiet-room timer as soon as accepted audience activity arrives.
+        with state_lock:
+            state["last_event_at"] = created
     if ev.event_id:
         try:
             with closing(connect_db()) as db:
@@ -688,7 +867,6 @@ async def _ingest_event(ev: EventInput, registered_adapter: bool) -> dict:
                 existing = db.execute("SELECT decision,created_at FROM event_log WHERE event_id=?", (ev.event_id,)).fetchone()
             prior_decision = json.loads(existing["decision"])
             return {"accepted": True, "duplicate": True, "simulated": ev.simulated, "decision": prior_decision, "speech_generated": bool(prior_decision.get("audio_url")), "original_at": existing["created_at"]}
-    created = now_iso()
     decision = event_decision(ev)
     if ev.kind == "chat" and (ev.simulated or registered_adapter) and os.getenv("OPENAI_API_KEY") and os.getenv("OPENAI_DECISION_MODEL"):
         try:
@@ -738,7 +916,6 @@ async def _ingest_event(ev: EventInput, registered_adapter: bool) -> dict:
             from .decision_engine import DecisionUnavailable
             reason = str(exc) if isinstance(exc, DecisionUnavailable) else "decision request failed"
             decision = {"action": None, "speech": None, "reason": reason}
-    state["last_event_at"] = created
     if ev.kind == "viewer_count":
         state["viewer_count"] = ev.viewer_count
     with closing(connect_db()) as db:
@@ -767,14 +944,14 @@ async def control(command: str):
     disconnect_youtube = False
     with state_lock:
         if command == "start":
-            state.update(running=True, paused=False, emergency_stopped=False)
+            state.update(running=True, paused=False, emergency_stopped=False, last_event_at=now_iso())
         elif command == "pause":
             if not state["running"]: raise HTTPException(409, "Session is not running")
             state["paused"] = True
             disconnect_youtube = True
         elif command == "resume":
             if not state["running"] or state["emergency_stopped"]: raise HTTPException(409, "Session cannot resume")
-            state["paused"] = False
+            state.update(paused=False, last_event_at=now_iso())
         elif command == "stop":
             state.update(running=False, paused=False, current_action="idle", current_action_priority=0, current_action_interruptible=True, action_until=None)
             disconnect_youtube = True

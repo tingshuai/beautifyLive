@@ -22,6 +22,7 @@ The control panel currently drives a real local backend but its event buttons ar
 - **EventSource**: platform-specific adapters emit normalized chat/follow/gift events. The official YouTube Live Chat adapter polls only new events after establishing an initial cursor; public clients cannot submit live events to the server event endpoint.
 - **DecisionEngine**: returns the `BehaviorDecision` schema. The validator enforces enum values, speech size, priority, and safe fallbacks.
 - **ActionScheduler**: resolves catalog priority/interruption rules and action duration in local session state. It records intent but does not execute animation assets. Gift mappings are deterministic.
+- **OperationsEngine**: an opt-in background quiet-room loop checks session state, interaction silence, API/voice readiness and a persistent topic cooldown. It asks the structured decision adapter for an original host topic, constrains topic actions locally, generates speech, records usage, and discards the result if audience activity arrives while generation is underway. It never manufactures an audience identity or event.
 - **MemoryStore**: SQLite persists only platform-local user ID, nickname, timestamps, counts, opted-in interests and short summaries.
 - **SpeechProvider**: interchangeable TTS boundary. Windows SAPI generates local preview WAVs. A server-side OpenAI Realtime WebSocket adapter can convert validated decision text into 24 kHz PCM WAV audio. Both are verified locally or with mocked protocol events; Realtime has not been live-tested without credentials. CosyVoice.cpp is documented as a candidate but measured too slow on this CPU.
 - **AvatarRenderer**: consumes the original static character source, speech audio and action state. Mynah is the leading separate-service GPU integration candidate; an isolated Ampixa renderer has produced a measured offline sample but no live renderer is installed or connected.
@@ -46,6 +47,7 @@ The current host is Windows 11, Ryzen 7 7840HS, 48 GiB RAM and integrated Radeon
 - `POST /api/control/{start,pause,resume,stop,emergency-stop}`: operator lifecycle controls.
 - `GET /api/status`, `GET /api/logs`, `GET /api/fans/{user_id}`: local status and observability.
 - `GET /api/actions/catalog`: action catalog and transition/gift metadata.
+- `GET/PUT /api/settings/operations`, `GET /api/operations/status`: opt-in quiet-room topic timing and readiness.
 - `POST /api/speech/preview` and `GET /api/audio/{filename}`: local Chinese WAV generation and safe playback.
 - `GET /output`, `GET /api/output/cursor`, `GET /api/output/audio`: audio-only OBS browser source and event-ID cursor queue; generated WAV URLs are returned only when the file exists.
 - `GET /api/platforms/youtube/status`, `POST /api/platforms/youtube/start`, `POST /api/platforms/youtube/stop`: official Live Chat polling; disconnects when the local session is paused, stopped or emergency-stopped.
