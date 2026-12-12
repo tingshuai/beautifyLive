@@ -19,14 +19,16 @@
 - Start control transitioned to running.
 - A simulated “舞蹈礼物” event selected `dance_a` deterministically and persisted the audience interaction in SQLite.
 - Unknown action `run_shell` was rejected; an event submitted after emergency stop was rejected.
-- `python -m unittest discover -s tests -v`: 3 tests passed (rule dispatch + memory persistence, unregistered live input/action rejection, emergency-stop behavior).
+- `python -m unittest discover -s tests -v`: 6 tests passed (rule dispatch + deduplication + memory persistence, unregistered live input/action rejection, emergency-stop behavior, editable/forgettable memory, and OpenAI schema validation with mocked responses).
 - `node --check web/app.js`: passed.
+- Final HTTP smoke against the running service: health, HTML and CSS delivery passed; LLM state correctly reported `not_configured`; a dance gift mapped to `dance_a`; duplicate event ID was ignored without increasing the fan's interaction count; fan memory was retrieved and deleted; emergency stop worked.
+- App is running at `http://127.0.0.1:8765` for local review.
 - TestClient emitted a Starlette deprecation warning about httpx transport, but all assertions passed.
 
 ## Acceptance gaps
 
 - This validates the local backend and dashboard delivery only. The preview intentionally shows no character because no licensed adult avatar media is supplied.
-- No OpenAI API key is configured, so live structured decisions and generated Chinese voice remain unverified.
+- No OpenAI API key/model is configured, so live structured decisions and generated Chinese voice remain unverified. Adapter tests use mocked responses and do not incur API charges.
 - The machine lacks an NVIDIA CUDA GPU; real-time photorealistic lip-sync has not been run.
 - OBS is not installed/connected, and no platform event adapter is configured.
 

@@ -7,28 +7,28 @@ Local operator dashboard
           |
        FastAPI API ---- SQLite (fans, events, behavior logs)
           |
-   allowlisted scheduler
+   allowlist validator + local action state recorder
       /           \
- deterministic    optional decision-engine interface
- gift rules        (OpenAI adapter pending credentials)
+   deterministic    OpenAI Responses API adapter
+   gift rules        (strict JSON Schema + local Pydantic validation)
       \           /
      voice / avatar / stream interfaces (not connected yet)
 ```
 
-The control panel currently drives a real local backend but its event buttons are explicitly a simulator. It does not render an avatar, synthesize speech, or send a stream. The service binds to `127.0.0.1` by default.
+The control panel currently drives a real local backend but its event buttons are explicitly a simulator. Actions are validated and logged; a priority scheduler, animation executor and renderer are not connected yet. It does not render an avatar, synthesize speech, or send a stream. The service binds to `127.0.0.1` by default.
 
 ## Boundaries
 
 - **EventSource**: platform-specific adapters emit normalized chat/follow/gift events.
 - **DecisionEngine**: returns the `BehaviorDecision` schema. The validator enforces enum values, speech size, priority, and safe fallbacks.
-- **ActionScheduler**: resolves priorities/interruption rules. Gift mappings are deterministic.
+- **ActionScheduler** (planned): will resolve priorities/interruption rules. Currently the backend records allowlisted action intent; it does not schedule or execute animation assets. Gift mappings are deterministic.
 - **MemoryStore**: SQLite persists only platform-local user ID, nickname, timestamps, counts, opted-in interests and short summaries.
 - **SpeechProvider**: interchangeable streaming/local/cloud TTS implementation.
 - **AvatarRenderer**: consumes speech audio and action state; LiveTalking is the first integration candidate.
 - **StreamOutput**: browser preview/WebRTC or OBS-compatible output, independently replaceable.
 - **Operator controls**: pause, resume, stop, emergency stop remain available regardless of AI state.
 
-Model output is data, never executable instructions. The browser cannot submit arbitrary commands.
+Model output is data, never executable instructions. The browser cannot submit arbitrary commands. A failed, incomplete, refused or invalid response fails closed without speech or action. Gift mappings run without a model call. API token counts and request IDs are stored locally; money cost is not estimated because model prices can change.
 
 ## Stage 0 decision
 

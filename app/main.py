@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
-import time
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -20,6 +19,23 @@ DATA_DIR = ROOT / "data"
 DB_PATH = DATA_DIR / "livestream.sqlite3"
 WEB_DIR = ROOT / "web"
 DATA_DIR.mkdir(exist_ok=True)
+
+
+def load_local_env() -> None:
+    env_file = ROOT / ".env"
+    if not env_file.is_file():
+        return
+    for line in env_file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key, value = key.strip(), value.strip().strip("\"'")
+        if key and key.replace("_", "").isalnum():
+            os.environ.setdefault(key, value)
+
+
+load_local_env()
 
 app = FastAPI(title="AI Virtual Livestream Control", version="0.1.0")
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
@@ -60,6 +76,7 @@ def init_db() -> None:
             );
             CREATE TABLE IF NOT EXISTS event_log (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_id TEXT UNIQUE,
                 created_at TEXT NOT NULL,
                 kind TEXT NOT NULL,
                 user_id TEXT,
@@ -75,7 +92,19 @@ def init_db() -> None:
                 source TEXT NOT NULL,
                 detail TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS ai_usage (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                model TEXT NOT NULL,
+                request_id TEXT,
+                input_tokens INTEGER,
+                output_tokens INTEGER
+            );
         """)
+        event_columns = {row["name"] for row in db.execute("PRAGMA table_info(event_log)")}
+        if "event_id" not in event_columns:
+            db.execute("ALTER TABLE event_log ADD COLUMN event_id TEXT")
+            db.execute("CREATE UNIQUE INDEX IF NOT EXISTS event_log_event_id_unique ON event_log(event_id)")
         db.commit()
 
 
@@ -87,6 +116,7 @@ def now_iso() -> str:
 
 
 class EventInput(BaseModel):
+    event_id: str | None = Field(default=None, max_length=128)
     kind: Literal["chat", "gift", "follow", "viewer_count"]
     user_id: str | None = Field(default=None, max_length=128)
     nickname: str | None = Field(default=None, max_length=64)
@@ -103,6 +133,16 @@ class EventInput(BaseModel):
 class ActionInput(BaseModel):
     action: str
     source: Literal["operator", "gift_rule"] = "operator"
+
+
+class FanMemoryUpdate(BaseModel):
+    interests: list[str] = Field(default_factory=list, max_length=20)
+    summary: str = Field(default="", max_length=500)
+
+    @field_validator("interests")
+    @classmethod
+    def clean_interests(cls, values: list[str]) -> list[str]:
+        return [value.strip()[:80] for value in values if value.strip()][:20]
 
 
 def add_behavior(action: str, source: str, detail: str) -> dict:
@@ -149,7 +189,9 @@ def get_status():
     with closing(connect_db()) as db:
         fans = db.execute("SELECT COUNT(*) n FROM fans").fetchone()["n"]
         events = db.execute("SELECT COUNT(*) n FROM event_log").fetchone()["n"]
-    return {**state, "fans_remembered": fans, "events_recorded": events, "llm": "disconnected", "voice_disclosure": "AI-generated voice when connected", "ai_disclosure": "This is an AI virtual host.", "data_dir": str(DATA_DIR)}
+        usage = db.execute("SELECT COALESCE(SUM(input_tokens),0) input, COALESCE(SUM(output_tokens),0) output, COUNT(*) calls FROM ai_usage").fetchone()
+    llm_configured = bool(os.getenv("OPENAI_API_KEY") and os.getenv("OPENAI_DECISION_MODEL"))
+    return {**state, "fans_remembered": fans, "events_recorded": events, "llm": "configured_unverified" if llm_configured else "not_configured", "ai_usage": dict(usage), "voice_disclosure": "AI-generated voice when connected", "ai_disclosure": "This is an AI virtual host.", "data_dir": str(DATA_DIR)}
 
 
 @app.get("/api/actions/catalog")
@@ -177,8 +219,30 @@ def get_fan(user_id: str):
     return result
 
 
+@app.put("/api/fans/{user_id}/memory")
+def update_fan_memory(user_id: str, update: FanMemoryUpdate):
+    with closing(connect_db()) as db:
+        cursor = db.execute("UPDATE fans SET interests=?,summary=? WHERE user_id=?", (json.dumps(update.interests, ensure_ascii=False), update.summary.strip(), user_id))
+        db.commit()
+    if cursor.rowcount == 0:
+        raise HTTPException(404, "No stored interaction for this user ID")
+    return get_fan(user_id)
+
+
+@app.delete("/api/fans/{user_id}")
+def forget_fan(user_id: str):
+    with closing(connect_db()) as db:
+        cursor = db.execute("DELETE FROM fans WHERE user_id=?", (user_id,))
+        if cursor.rowcount:
+            db.execute("DELETE FROM event_log WHERE user_id=?", (user_id,))
+        db.commit()
+    if cursor.rowcount == 0:
+        raise HTTPException(404, "No stored interaction for this user ID")
+    return {"forgotten": True, "user_id": user_id}
+
+
 @app.post("/api/events")
-def ingest_event(ev: EventInput):
+async def ingest_event(ev: EventInput):
     if not state["running"] or state["paused"] or state["emergency_stopped"]:
         raise HTTPException(409, "The session is not accepting events")
     if not ev.simulated:
@@ -186,13 +250,48 @@ def ingest_event(ev: EventInput):
         raise HTTPException(403, "Live events can only come from a registered platform adapter")
     if ev.kind != "viewer_count" and not ev.user_id:
         raise HTTPException(422, "user_id is required for audience events")
+    if ev.event_id:
+        try:
+            with closing(connect_db()) as db:
+                db.execute("INSERT INTO event_log(event_id,created_at,kind,user_id,nickname,content,simulated,decision) VALUES(?,?,?,?,?,?,?,?)", (ev.event_id, now_iso(), ev.kind, ev.user_id, ev.nickname, ev.content, int(ev.simulated), "{}"))
+                db.commit()
+        except sqlite3.IntegrityError:
+            with closing(connect_db()) as db:
+                existing = db.execute("SELECT decision,created_at FROM event_log WHERE event_id=?", (ev.event_id,)).fetchone()
+            return {"accepted": True, "duplicate": True, "simulated": ev.simulated, "decision": json.loads(existing["decision"]), "speech_generated": False, "original_at": existing["created_at"]}
     created = now_iso()
     decision = event_decision(ev)
+    if ev.kind == "chat" and ev.simulated and os.getenv("OPENAI_API_KEY") and os.getenv("OPENAI_DECISION_MODEL"):
+        try:
+            from .decision_engine import decide
+            with closing(connect_db()) as db:
+                fan_row = db.execute("SELECT user_id,nickname,first_seen,last_seen,interaction_count,interests,summary FROM fans WHERE user_id=?", (ev.user_id,)).fetchone()
+            fan_memory = None
+            if fan_row:
+                fan_memory = dict(fan_row)
+                fan_memory["interests"] = json.loads(fan_memory["interests"])
+            model_decision, usage_data = await decide({
+                "kind": ev.kind, "content": ev.content, "nickname": ev.nickname,
+                "current_action": state["current_action"], "viewer_count": state["viewer_count"],
+            }, fan_memory)
+            decision = {**model_decision.model_dump(), "reason": "OpenAI structured decision passed local validation; renderer disconnected"}
+            add_behavior(model_decision.action, "llm", f"emotion={model_decision.emotion}; priority={model_decision.priority}")
+            with closing(connect_db()) as db:
+                db.execute("INSERT INTO ai_usage(created_at,model,request_id,input_tokens,output_tokens) VALUES(?,?,?,?,?)", (now_iso(), usage_data["model"], usage_data["request_id"], usage_data["input_tokens"], usage_data["output_tokens"]))
+                db.commit()
+        except Exception as exc:
+            # Fail closed: don't execute unvalidated model output or fabricate a reply.
+            from .decision_engine import DecisionUnavailable
+            reason = str(exc) if isinstance(exc, DecisionUnavailable) else "decision request failed"
+            decision = {"action": None, "speech": None, "reason": reason}
     state["last_event_at"] = created
     if ev.kind == "viewer_count":
         state["viewer_count"] = ev.viewer_count
     with closing(connect_db()) as db:
-        db.execute("INSERT INTO event_log(created_at,kind,user_id,nickname,content,simulated,decision) VALUES(?,?,?,?,?,?,?)", (created, ev.kind, ev.user_id, ev.nickname, ev.content, int(ev.simulated), json.dumps(decision, ensure_ascii=False)))
+        if ev.event_id:
+            db.execute("UPDATE event_log SET decision=? WHERE event_id=?", (json.dumps(decision, ensure_ascii=False), ev.event_id))
+        else:
+            db.execute("INSERT INTO event_log(created_at,kind,user_id,nickname,content,simulated,decision) VALUES(?,?,?,?,?,?,?)", (created, ev.kind, ev.user_id, ev.nickname, ev.content, int(ev.simulated), json.dumps(decision, ensure_ascii=False)))
         if ev.user_id:
             db.execute("""INSERT INTO fans(user_id,nickname,first_seen,last_seen,interaction_count)
                 VALUES(?,?,?,?,1) ON CONFLICT(user_id) DO UPDATE SET nickname=excluded.nickname,last_seen=excluded.last_seen,interaction_count=fans.interaction_count+1""", (ev.user_id, ev.nickname or ev.user_id, created, created))

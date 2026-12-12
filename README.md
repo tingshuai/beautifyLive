@@ -1,6 +1,6 @@
 # AI Virtual Livestream
 
-An operator-controlled, modular foundation for an AI virtual livestream host. This repository currently provides a real local control API, event simulator, allowlisted action controls, event logs and SQLite audience memory. It explicitly does **not** yet render a humanlike avatar, produce speech or stream to OBS/platforms.
+An operator-controlled, modular foundation for an AI virtual livestream host. This repository currently provides a real local control API, event simulator, allowlisted action intent controls, event logs, SQLite audience memory and an OpenAI structured-decision adapter. It explicitly does **not** yet render a humanlike avatar, produce speech or stream to OBS/platforms.
 
 The operator UI identifies the host as AI generated. All test events are marked simulated. The service listens on localhost only by default.
 
@@ -23,7 +23,9 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765). The dashboard's chat/f
 
 ## Configuration
 
-Copy `.env.example` to `.env` if configuring future adapters. Never commit `.env`. No API key is required for the current local simulator. Live OpenAI calls are not enabled until a server-side adapter is implemented and authorized credentials are provided.
+Copy `.env.example` to `.env` and set `OPENAI_API_KEY` and `OPENAI_DECISION_MODEL` to enable structured decisions for simulated chat events. The server reads `.env`; never commit it. The adapter calls the Responses API, requests strict JSON Schema, validates it again locally, and stores only token counts and request metadata. Model-selected actions still pass the local action whitelist. A missing key, failed request, refusal or invalid response produces no speech or action.
+
+The voice and renderer interfaces remain disconnected. The decision adapter has only been verified with mocked API responses; a real API key and successful live call are still required for acceptance.
 
 ## API
 
@@ -34,6 +36,8 @@ Copy `.env.example` to `.env` if configuring future adapters. Never commit `.env
 - `POST /api/actions`
 - `POST /api/control/{start|pause|resume|stop|emergency-stop}`
 - `GET /api/fans/{user_id}`
+- `PUT /api/fans/{user_id}/memory`
+- `DELETE /api/fans/{user_id}`
 
 The API schema is visible at [http://127.0.0.1:8765/docs](http://127.0.0.1:8765/docs).
 

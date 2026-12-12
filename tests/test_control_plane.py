@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -24,7 +25,7 @@ class ControlPlaneTests(unittest.TestCase):
     def test_simulated_gift_uses_rule_and_persists_memory(self):
         self.client.post("/api/control/start").raise_for_status()
         response = self.client.post("/api/events", json={
-            "kind": "gift", "user_id": "viewer-1", "nickname": "小星",
+            "event_id": "gift-1", "kind": "gift", "user_id": "viewer-1", "nickname": "小星",
             "content": "舞蹈礼物", "simulated": True,
         })
         self.assertEqual(response.status_code, 200)
@@ -34,6 +35,12 @@ class ControlPlaneTests(unittest.TestCase):
         fan = self.client.get("/api/fans/viewer-1").json()
         self.assertEqual(fan["interaction_count"], 1)
         self.assertEqual(fan["nickname"], "小星")
+        duplicate = self.client.post("/api/events", json={
+            "event_id": "gift-1", "kind": "gift", "user_id": "viewer-1", "nickname": "小星",
+            "content": "舞蹈礼物", "simulated": True,
+        }).json()
+        self.assertTrue(duplicate["duplicate"])
+        self.assertEqual(self.client.get("/api/fans/viewer-1").json()["interaction_count"], 1)
 
     def test_unregistered_live_event_and_unknown_action_are_rejected(self):
         self.client.post("/api/control/start").raise_for_status()
@@ -56,6 +63,61 @@ class ControlPlaneTests(unittest.TestCase):
         })
         self.assertEqual(event.status_code, 409)
         self.assertTrue(self.client.get("/api/status").json()["emergency_stopped"])
+
+    def test_fan_memory_can_be_updated_and_forgotten(self):
+        self.client.post("/api/control/start").raise_for_status()
+        self.client.post("/api/events", json={
+            "kind": "chat", "user_id": "viewer-4", "nickname": "小月",
+            "content": "我喜欢旅行", "simulated": True,
+        }).raise_for_status()
+        updated = self.client.put("/api/fans/viewer-4/memory", json={
+            "interests": ["旅行"], "summary": "观众主动提到喜欢旅行",
+        })
+        self.assertEqual(updated.json()["interests"], ["旅行"])
+        self.assertEqual(self.client.delete("/api/fans/viewer-4").status_code, 200)
+        self.assertEqual(self.client.get("/api/fans/viewer-4").status_code, 404)
+        self.assertNotIn("viewer-4", str(self.client.get("/api/logs").json()))
+
+    def test_openai_adapter_validates_structured_decision(self):
+        from app import decision_engine
+
+        response = {
+            "id": "resp-test",
+            "status": "completed",
+            "output": [{"type": "message", "content": [{
+                "type": "output_text",
+                "text": '{"speech":"晚上好，很高兴见到你。","emotion":"happy","expression":"smile","action":"wave","voice_style":"gentle","priority":2,"interruptible":true}',
+            }]}],
+            "usage": {"input_tokens": 75, "output_tokens": 22},
+        }
+
+        async def run():
+            with patch.dict("os.environ", {"OPENAI_API_KEY": "test-only", "OPENAI_DECISION_MODEL": "unit-test-model"}), patch.object(decision_engine, "_post_response", return_value=response):
+                return await decision_engine.decide({"kind": "chat", "content": "晚上好"}, {"known": False})
+
+        import asyncio
+        decision, usage = asyncio.run(run())
+        self.assertEqual(decision.action, "wave")
+        self.assertEqual(decision.priority, 2)
+        self.assertEqual(usage["input_tokens"], 75)
+
+    def test_openai_adapter_rejects_action_outside_whitelist(self):
+        from app import decision_engine
+
+        response = {
+            "status": "completed",
+            "output": [{"content": [{"type": "output_text", "text":
+                '{"speech":"你好","emotion":"happy","expression":"smile","action":"execute_shell","voice_style":"gentle","priority":2,"interruptible":true}',
+            }]}],
+        }
+
+        async def run():
+            with patch.dict("os.environ", {"OPENAI_API_KEY": "test-only", "OPENAI_DECISION_MODEL": "unit-test-model"}), patch.object(decision_engine, "_post_response", return_value=response):
+                return await decision_engine.decide({"kind": "chat", "content": "你好"})
+
+        import asyncio
+        with self.assertRaises(decision_engine.DecisionUnavailable):
+            asyncio.run(run())
 
 
 if __name__ == "__main__":

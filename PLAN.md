@@ -15,6 +15,7 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 
 - [x] Create a local control plane with health, event, action, start/pause/stop and emergency stop APIs.
 - [x] Add a real SQLite fan interaction store and action/event log.
+- [x] Deduplicate events when an adapter supplies a stable event ID.
 - [x] Create a web control panel with explicitly simulated event controls and AI disclosure.
 - [x] Verify API and dashboard delivery with HTTP smoke checks and automated backend tests.
 - [ ] Attach licensed adult avatar media and run a real lip-sync renderer.
@@ -24,7 +25,8 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 
 - [x] Define and validate the structured action schema and whitelist.
 - [x] Add deterministic gift-to-action dispatch.
-- [ ] Connect OpenAI decision calls after an API key is supplied and verify live responses.
+- [x] Implement server-side OpenAI Responses API calls with strict JSON Schema and local validation.
+- [ ] Supply an API key/model and verify live responses.
 - [ ] Verify memory-grounded returning-fan responses.
 
 ## Stage 3 — Actions and expressions
@@ -36,6 +38,7 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 ## Stage 4 — Memory and operations
 
 - [x] Persist minimal audience interaction fields in SQLite.
+- [x] Allow an operator to update explicit interests/summary and delete a fan's memory plus associated events.
 - [ ] Add retention/forget controls and validate summaries with real interaction sessions.
 - [ ] Run a continuous simulation and confirm cooldown, deduplication and quiet-room behavior.
 
