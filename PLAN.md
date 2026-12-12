@@ -64,6 +64,7 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 - [ ] Add renderer preview, host resource metrics and cost reporting.
 - [x] Verify authenticated OBS WebSocket status and record the offline avatar clip with an AI disclosure overlay.
 - [x] Add dashboard start/pause/resume/stop controls for OBS local recordings; mocked API tests pass.
+- [x] Add an audio-only OBS browser source for new generated live speech; unit/runtime checks confirm cursor behavior, simulated-event filtering and pause muting.
 - [ ] Verify recording controls against an authenticated local OBS instance and connect a persistent live renderer feed.
 
 ## Stage 6 — Platform adapters

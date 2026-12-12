@@ -149,6 +149,14 @@ class ControlPlaneTests(unittest.TestCase):
             self.assertEqual(audio.headers["content-disposition"], "inline")
             self.assertTrue(audio.content.startswith(b"RIFF"))
             self.assertEqual(self.client.get("/api/audio/../livestream.sqlite3").status_code, 404)
+            cursor = self.client.get("/api/output/cursor").json()["after_id"]
+            with closing(main.connect_db()) as db:
+                db.execute("INSERT INTO event_log(created_at,kind,content,simulated,decision) VALUES(?,?,?,?,?)", ("2026-12-12T10:00:00+00:00", "chat", "Windows SAPI output integration test", 0, json.dumps({"audio_url": preview.json()["audio_url"]})))
+                db.commit()
+            self.client.post("/api/control/start").raise_for_status()
+            queue = self.client.get(f"/api/output/audio?after_id={cursor}").json()
+            self.assertEqual(queue["items"][0]["audio_url"], preview.json()["audio_url"])
+            self.client.post("/api/control/stop").raise_for_status()
         finally:
             speech.AUDIO_DIR = original_audio_dir
 
@@ -214,6 +222,12 @@ class ControlPlaneTests(unittest.TestCase):
         page = self.client.get("/").text
         self.assertIn("静态角色源图 · 未动画", page)
         self.assertIn("离线口型测试片", page)
+
+    def test_obs_audio_output_page_is_available_and_discloses_audio_only(self):
+        page = self.client.get("/output")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("OBS 音频浏览器源", page.text)
+        self.assertIn("不包含数字人视频", page.text)
 
     def test_obs_status_reports_unconfigured_without_credentials(self):
         with patch.dict(os.environ, {"OBS_WEBSOCKET_URL": ""}):
@@ -420,6 +434,29 @@ class ControlPlaneTests(unittest.TestCase):
             self.client.post("/api/control/resume").raise_for_status()
             self.client.post("/api/control/stop").raise_for_status()
         self.assertEqual(poller.stops, 2)
+
+    def test_obs_audio_output_queues_only_new_live_speech_and_mutes_when_paused(self):
+        import uuid
+
+        audio_dir = Path(self.tempdir.name) / "audio"
+        audio_dir.mkdir()
+        filename = f"{uuid.uuid4().hex}.wav"
+        (audio_dir / filename).write_bytes(b"RIFF-test")
+        with patch("app.speech.AUDIO_DIR", audio_dir):
+            cursor = self.client.get("/api/output/cursor").json()["after_id"]
+            with closing(main.connect_db()) as db:
+                db.execute("INSERT INTO event_log(created_at,kind,content,simulated,decision) VALUES(?,?,?,?,?)", ("2026-12-12T10:00:00+00:00", "chat", "不应播放模拟弹幕", 1, "{}"))
+                db.execute("INSERT INTO event_log(created_at,kind,content,simulated,decision) VALUES(?,?,?,?,?)", ("2026-12-12T10:00:01+00:00", "chat", "仅输出语音", 0, json.dumps({"audio_url": f"/api/audio/{filename}"})))
+                db.commit()
+            self.client.post("/api/control/start").raise_for_status()
+            queued = self.client.get(f"/api/output/audio?after_id={cursor}").json()
+            self.assertTrue(queued["accepting"])
+            self.assertEqual(len(queued["items"]), 1)
+            self.assertEqual(queued["items"][0]["audio_url"], f"/api/audio/{filename}")
+            self.client.post("/api/control/pause").raise_for_status()
+            muted = self.client.get(f"/api/output/audio?after_id={queued['next_after_id']}").json()
+            self.assertFalse(muted["accepting"])
+            self.assertEqual(muted["items"], [])
 
     def test_retention_is_opt_in_and_purges_expired_memory(self):
         old = "2000-01-01T00:00:00+00:00"

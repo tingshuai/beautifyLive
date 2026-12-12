@@ -357,6 +357,11 @@ def index():
     return FileResponse(WEB_DIR / "index.html")
 
 
+@app.get("/output")
+def audio_output_page():
+    return FileResponse(WEB_DIR / "output.html")
+
+
 @app.get("/api/health")
 def health():
     return {"ok": True, "service": "local-control-plane", "at": now_iso()}
@@ -497,6 +502,49 @@ def get_audio(filename: str):
     if not path.is_file():
         raise HTTPException(404, "Audio file not found")
     return FileResponse(path, media_type="audio/wav", headers={"Content-Disposition": "inline"})
+
+
+@app.get("/api/output/audio")
+def output_audio(after_id: int = 0, limit: int = 50, include_simulated: bool = False):
+    """Queue generated speech for a local OBS browser source; never exposes event text."""
+    after_id = max(0, after_id)
+    limit = max(1, min(limit, 100))
+    with state_lock:
+        accepting = state["running"] and not state["paused"] and not state["emergency_stopped"]
+    with closing(connect_db()) as db:
+        if not accepting:
+            latest = db.execute("SELECT COALESCE(MAX(id), 0) AS latest FROM event_log").fetchone()["latest"]
+            return {"accepting": False, "next_after_id": latest, "items": []}
+        rows = db.execute(
+            "SELECT id,simulated,decision FROM event_log WHERE id>? ORDER BY id ASC LIMIT ?",
+            (after_id, limit),
+        ).fetchall()
+    from .speech import AUDIO_DIR
+
+    items = []
+    for row in rows:
+        if row["simulated"] and not include_simulated:
+            continue
+        try:
+            decision = json.loads(row["decision"])
+        except (TypeError, json.JSONDecodeError):
+            continue
+        audio_url = decision.get("audio_url")
+        if not isinstance(audio_url, str) or not audio_url.startswith("/api/audio/"):
+            continue
+        filename = audio_url.removeprefix("/api/audio/")
+        if len(filename) != 36 or not filename.endswith(".wav") or any(char not in "0123456789abcdef-" for char in filename[:-4]):
+            continue
+        if (AUDIO_DIR / filename).is_file():
+            items.append({"id": row["id"], "audio_url": audio_url})
+    return {"accepting": True, "next_after_id": rows[-1]["id"] if rows else after_id, "items": items}
+
+
+@app.get("/api/output/cursor")
+def output_audio_cursor():
+    with closing(connect_db()) as db:
+        latest = db.execute("SELECT COALESCE(MAX(id), 0) AS latest FROM event_log").fetchone()["latest"]
+    return {"after_id": latest}
 
 
 def read_privacy_settings() -> dict:

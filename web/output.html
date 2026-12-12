@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>AI 虚拟主播语音输出</title>
+  <style>
+    :root{color-scheme:dark;font-family:"Microsoft YaHei",sans-serif;background:#111217;color:#f0eff5;font-size:14px}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}
+    main{width:min(720px,100%);padding:28px;border:1px solid #34343d;border-radius:12px;background:#1a1b21}
+    h1{font-size:20px;margin:0 0 8px}
+    p{font-size:14px;line-height:1.65;color:#b8b7c1;margin:8px 0}
+    .label{display:inline-flex;align-items:center;gap:8px;padding:7px 10px;border-radius:999px;background:#30263c;color:#e0cffd;font-size:14px}
+    .dot{width:8px;height:8px;border-radius:50%;background:#62c99e}
+    #status{margin-top:18px;min-height:24px;color:#9d9eaa;font-size:14px}
+    audio{display:none}
+    .note{margin-top:20px;border-top:1px solid #34343d;padding-top:14px;color:#898a96}
+  </style>
+</head>
+<body>
+  <main>
+    <span class="label"><i class="dot"></i> AI 虚拟主播 · 语音输出</span>
+    <h1>OBS 音频浏览器源</h1>
+    <p>将本页添加为 OBS 浏览器源，可接收本地会话中新生成的语音。它只输出语音，不包含数字人视频；主播暂停或停止时会静音等待。</p>
+    <div id="status" role="status" aria-live="polite">正在连接本地语音队列…</div>
+    <audio id="player" preload="none"></audio>
+    <p class="note">建议在 OBS 浏览器源属性中启用“关闭源时刷新浏览器”。页面只播放加载后到达的新语音，不会重播历史弹幕。</p>
+  </main>
+  <script src="/static/output.js"></script>
+</body>
+</html>

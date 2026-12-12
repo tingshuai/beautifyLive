@@ -25,7 +25,7 @@ The control panel currently drives a real local backend but its event buttons ar
 - **MemoryStore**: SQLite persists only platform-local user ID, nickname, timestamps, counts, opted-in interests and short summaries.
 - **SpeechProvider**: interchangeable TTS boundary. Windows SAPI generates local preview WAVs. A server-side OpenAI Realtime WebSocket adapter can convert validated decision text into 24 kHz PCM WAV audio. Both are verified locally or with mocked protocol events; Realtime has not been live-tested without credentials. CosyVoice.cpp is documented as a candidate but measured too slow on this CPU.
 - **AvatarRenderer**: consumes the original static character source, speech audio and action state. Mynah is the leading separate-service GPU integration candidate; an isolated Ampixa renderer has produced a measured offline sample but no live renderer is installed or connected.
-- **StreamOutput**: browser preview/WebRTC or OBS-compatible output, independently replaceable.
+- **StreamOutput**: `/output` is a local OBS browser source for newly generated non-simulated WAV speech. It starts from the current event cursor, does not replay history, drains speech in order and stops playback while the operator session is paused/stopped. It is audio-only; no live avatar video renderer or public stream is connected.
 - **OBS adapter**: an optional WebSocket v5 adapter reports connection, version, current scene and stream/record state, and supports local recording start/pause/resume/stop. It never starts or stops an external broadcast.
 - **Operator controls**: pause, resume, stop, emergency stop remain available regardless of AI state.
 
@@ -47,4 +47,5 @@ The current host is Windows 11, Ryzen 7 7840HS, 48 GiB RAM and integrated Radeon
 - `GET /api/status`, `GET /api/logs`, `GET /api/fans/{user_id}`: local status and observability.
 - `GET /api/actions/catalog`: action catalog and transition/gift metadata.
 - `POST /api/speech/preview` and `GET /api/audio/{filename}`: local Chinese WAV generation and safe playback.
+- `GET /output`, `GET /api/output/cursor`, `GET /api/output/audio`: audio-only OBS browser source and event-ID cursor queue; generated WAV URLs are returned only when the file exists.
 - `GET /api/platforms/youtube/status`, `POST /api/platforms/youtube/start`, `POST /api/platforms/youtube/stop`: official Live Chat polling; disconnects when the local session is paused, stopped or emergency-stopped.

@@ -31,6 +31,8 @@ The local Windows SAPI preview works. Ampixa talkinghead also produced an offlin
 
 The dashboard checks OBS WebSocket status and provides local recording start/pause/resume/stop controls. To use them, enable OBS WebSocket and set `OBS_WEBSOCKET_URL` plus `OBS_WEBSOCKET_PASSWORD` in the ignored local `.env`, then restart the app. These controls only affect recordings; they do not start or stop a public stream. OBS 33.0.3 authentication and offline sample recording were previously verified, but the new recording-control API has only passed mocked tests because OBS is not currently configured in the running app.
 
+For an audio-only OBS source, add a Browser Source pointed at `http://127.0.0.1:8765/output`. It reads only new generated WAVs from non-simulated events, starts at the current event cursor, and mutes/clears its queue when the local session is paused or stopped. It contains no avatar video; the renderer is still unconnected.
+
 The first official live-event adapter reads new YouTube Live Chat messages with the YouTube Data API. Configure `YOUTUBE_API_KEY` and `YOUTUBE_LIVE_CHAT_ID` in the server's local `.env`, restart the app, start a local session, then connect YouTube Live Chat from the dashboard. The first API page is used only to establish a cursor so old comments are not replayed. Message IDs are deduplicated by the event store. Public chat uses an API key; restricted chats require the OAuth scopes described in [PLATFORM_ACCESS.md](PLATFORM_ACCESS.md). Live messages reach the configured decision/TTS providers only when those providers are configured. Other platforms remain disconnected until their official app approvals and event scopes are available.
 
 ## API
@@ -43,6 +45,7 @@ The first official live-event adapter reads new YouTube Live Chat messages with 
 - `POST /api/actions`
 - `POST /api/control/{start|pause|resume|stop|emergency-stop}`
 - `GET /api/obs/status`, `POST /api/obs/recording` (`start|pause|resume|stop`)
+- `GET /output`, `GET /api/output/cursor`, `GET /api/output/audio` (audio-only OBS Browser Source)
 - `GET /api/platforms/youtube/status`, `POST /api/platforms/youtube/start`, `POST /api/platforms/youtube/stop`
 - `GET /api/fans/{user_id}`
 - `PUT /api/fans/{user_id}/memory`
