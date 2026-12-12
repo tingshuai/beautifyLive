@@ -9,6 +9,7 @@ const selector = document.querySelector("#action-select");
 const playButton = document.querySelector("#play-action");
 const idleButton = document.querySelector("#idle-action");
 const activeLabel = document.querySelector("#active-action");
+const controllerSync = document.querySelector("#controller-sync");
 const errorPanel = document.querySelector("#error-panel");
 const labels = new Map([...selector.options].map(option => [option.value, option.textContent]));
 
@@ -17,6 +18,11 @@ let activeAction;
 let animationActions = new Map();
 let renderer;
 let resizeObserver;
+let actionsLoaded = false;
+let controllerTimer;
+let controllerPollActive = false;
+let lastControllerAction = null;
+const controllerClipMap = new Map([["idle", "Idle"], ["wave", "Wave"], ["dance_a", "Dance"]]);
 
 function showError(message) {
   errorPanel.hidden = false;
@@ -47,6 +53,46 @@ function resize() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.camera.aspect = width / height;
   renderer.camera.updateProjectionMatrix();
+}
+
+async function pollControllerAction() {
+  if (!controllerSync.checked || controllerPollActive) return;
+  controllerPollActive = true;
+  try {
+    const response = await fetch("/api/status", { cache: "no-store" });
+    if (!response.ok) throw new Error(`status request returned ${response.status}`);
+    const status = await response.json();
+    const action = status.current_action || "idle";
+    if (action === lastControllerAction) return;
+    lastControllerAction = action;
+    const clip = controllerClipMap.get(action);
+    if (clip) {
+      setAction(clip);
+      const displayName = { idle: "待机", wave: "挥手", dance_a: "舞蹈 A" }[action];
+      state.textContent = `控制台联动 · ${displayName}`;
+    } else {
+      state.textContent = `控制台动作「${action}」暂无对应素材 · 保持当前画面`;
+    }
+  } catch (error) {
+    state.textContent = "控制台状态暂不可用 · 保持当前画面";
+  } finally {
+    controllerPollActive = false;
+  }
+}
+
+function setControllerSync(enabled) {
+  selector.disabled = enabled || !actionsLoaded;
+  playButton.disabled = enabled || !actionsLoaded;
+  idleButton.disabled = enabled || !actionsLoaded;
+  if (enabled) {
+    pollControllerAction();
+    controllerTimer = window.setInterval(pollControllerAction, 500);
+  } else {
+    window.clearInterval(controllerTimer);
+    controllerTimer = undefined;
+    lastControllerAction = null;
+    if (actionsLoaded) state.textContent = `动作文件已加载 · ${animationActions.size} 个动作`;
+  }
 }
 
 try {
@@ -114,9 +160,11 @@ try {
     model.position.y -= box.min.y;
     mixer = new THREE.AnimationMixer(model);
     animationActions = new Map(gltf.animations.map(clip => [clip.name, mixer.clipAction(clip)]));
-    selector.disabled = false;
-    playButton.disabled = false;
-    idleButton.disabled = false;
+    actionsLoaded = true;
+    controllerSync.disabled = false;
+    selector.disabled = controllerSync.checked;
+    playButton.disabled = controllerSync.checked;
+    idleButton.disabled = controllerSync.checked;
     state.textContent = `动作文件已加载 · ${gltf.animations.length} 个动作`;
     setAction("Idle");
   }, undefined, error => {
@@ -127,9 +175,13 @@ try {
   selector.addEventListener("change", () => setAction(selector.value));
   playButton.addEventListener("click", () => setAction(selector.value));
   idleButton.addEventListener("click", () => setAction("Idle"));
+  controllerSync.addEventListener("change", () => setControllerSync(controllerSync.checked));
 } catch (error) {
   console.error("Unable to initialize the 3D action preview", error);
   showError("当前浏览器无法启动 WebGL 动作预览。请更新浏览器或检查显卡加速设置。");
 }
 
-window.addEventListener("beforeunload", () => resizeObserver?.disconnect(), { once: true });
+window.addEventListener("beforeunload", () => {
+  resizeObserver?.disconnect();
+  window.clearInterval(controllerTimer);
+}, { once: true });

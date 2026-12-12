@@ -15,9 +15,9 @@
 - [x] Ground configured chat decisions in stored fan memory and recent logged interactions
 - [x] Opt-in memory/event retention policy and daily expiry purge
 - [x] Runtime HTTP smoke verification
-- [x] Automated control-plane, Windows SAPI, mocked Realtime audio, OBS audio-output queue, autonomous quiet-room operations and YouTube adapter tests (27 Windows tests passed; 26 passed and one platform-specific skip under WSL)
+- [x] Automated control-plane, Windows SAPI, mocked Realtime audio, OBS audio-output queue, autonomous quiet-room operations and YouTube adapter tests (30 Windows tests passed; 29 passed and one platform-specific skip under WSL)
 - [x] Create an original fictional adult avatar portrait and document provenance
-- [x] Download a CC0 12-clip rigged motion asset, vendor its Three.js viewer dependencies locally, and verify Idle/Wave/Dance playback in the browser; this remains a resource preview, not the live controller or photoreal renderer
+- [x] Download a CC0 12-clip rigged motion asset, vendor its Three.js viewer dependencies locally, and verify Idle/Wave/Dance playback in the browser; the preview follows controller state for idle/wave/dance_a, while full avatar rendering remains outstanding
 - [x] Run a licensed talking-head renderer on CPU and AMD DirectML against the original avatar and local Chinese speech; verify ONNX kernel placement, retain the improved offline sample, and record actual speed
 - [x] Add an authenticated OBS WebSocket status adapter and verify it against a local OBS 33.0.3 instance
 - [x] Add allowlisted local OBS recording controls and dashboard state/buttons; adapter command and API behavior are mock-tested
