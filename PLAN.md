@@ -1,0 +1,56 @@
+# Development plan
+
+## Goal
+
+Build a modular, locally controlled AI virtual livestream system. It must disclose that the host is AI generated, support operator takeover and emergency stop, validate all behavior instructions, and keep platform adapters isolated.
+
+## Stage 0 — Research and environment
+
+- [x] Inspect operating system, CPU, memory, GPU, Python, Node and installed runtime packages.
+- [x] Compare LiveTalking, MuseTalk, LivePortrait, OBS Studio and OpenAI audio APIs.
+- [x] Record architecture, dependencies, hardware fit and acceptance criteria.
+- [x] Create project documentation and task list.
+
+## Stage 1 — Local runnable base
+
+- [x] Create a local control plane with health, event, action, start/pause/stop and emergency stop APIs.
+- [x] Add a real SQLite fan interaction store and action/event log.
+- [x] Create a web control panel with explicitly simulated event controls and AI disclosure.
+- [x] Verify API and dashboard delivery with HTTP smoke checks and automated backend tests.
+- [ ] Attach licensed adult avatar media and run a real lip-sync renderer.
+- [ ] Generate spoken Chinese audio and verify synchronized rendered preview.
+
+## Stage 2 — Decision engine
+
+- [x] Define and validate the structured action schema and whitelist.
+- [x] Add deterministic gift-to-action dispatch.
+- [ ] Connect OpenAI decision calls after an API key is supplied and verify live responses.
+- [ ] Verify memory-grounded returning-fan responses.
+
+## Stage 3 — Actions and expressions
+
+- [x] Catalog 10 baseline action IDs and metadata.
+- [ ] Load licensed action media and verify smooth transitions.
+- [ ] Exercise interruption and priority scheduling with rendered output.
+
+## Stage 4 — Memory and operations
+
+- [x] Persist minimal audience interaction fields in SQLite.
+- [ ] Add retention/forget controls and validate summaries with real interaction sessions.
+- [ ] Run a continuous simulation and confirm cooldown, deduplication and quiet-room behavior.
+
+## Stage 5 — Dashboard and OBS
+
+- [x] Deliver local operator controls, event simulator, action trigger, fan lookup and logs.
+- [ ] Add renderer preview, host resource metrics and cost reporting.
+- [ ] Connect OBS and verify captured output.
+
+## Stage 6 — Platform adapters
+
+- [ ] Research official and authorized event APIs for each requested platform.
+- [ ] Implement adapters only where terms and access allow; preserve simulator/operator controls otherwise.
+
+## Stage 7 — Stability
+
+- [ ] Run an eight-hour soak test on qualified rendering hardware.
+- [ ] Measure real latency, memory/VRAM, recovery and cost. Do not report targets as measured until observed.

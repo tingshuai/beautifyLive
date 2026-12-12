@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#101114" />
+  <title>虚拟直播控制台</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/"><span class="brand-mark">V</span><span>VIRTUAL<span class="brand-sub">LIVE STUDIO</span></span></a>
+    <div class="side-label">工作区</div>
+    <a class="nav active" href="#overview"><span>◫</span>直播总览</a>
+    <a class="nav" href="#events"><span>◎</span>互动事件</a>
+    <a class="nav" href="#actions"><span>✳</span>动作控制</a>
+    <a class="nav" href="#memory"><span>⌕</span>观众记忆</a>
+    <a class="nav" href="#logs"><span>≡</span>运行日志</a>
+    <div class="sidebar-bottom"><div class="local-dot"></div><div><strong>本机控制面板</strong><small>仅本地服务 · 127.0.0.1</small></div></div>
+  </aside>
+
+  <main>
+    <header class="topbar"><div class="breadcrumbs">工作区 <span>/</span> 直播总览</div><div class="top-right"><span class="pill ai-pill"><i></i> AI 虚拟主播</span><span class="clock" id="clock">--:--:--</span><span class="avatar-small">主</span></div></header>
+    <section class="page" id="overview">
+      <div class="heading-row"><div><div class="eyebrow">LOCAL CONTROL · STAGE 01</div><h1>直播总览</h1><p class="subhead">管理虚拟主播会话，监控互动事件和动作状态。</p></div><div class="session-controls"><span class="session-state" id="session-state"><i></i>未启动</span><button class="button secondary" onclick="control('pause')">暂停</button><button class="button secondary" onclick="control('stop')">停止</button><button class="button primary" id="start-btn" onclick="control('start')">启动会话 <b>→</b></button><button class="button emergency" onclick="document.getElementById('confirm-stop').showModal()">紧急停止</button></div></div>
+
+      <div class="notice"><span class="notice-icon">AI</span><div><strong>AI 虚拟主播 · 明确标识</strong><p>当前为本地开发控制台。角色渲染器、语音引擎及直播输出尚未连接，界面不会伪造预览或语音。</p></div><span class="notice-tag">本地模拟模式</span></div>
+
+      <div class="overview-grid">
+        <section class="panel preview-panel"><div class="panel-head"><div><div class="panel-title">数字人预览</div><div class="panel-hint">渲染器连接后显示实时画面</div></div><span class="status-chip disconnected"><i></i>未连接</span></div><div class="preview-stage"><div class="preview-orbit orbit-one"></div><div class="preview-orbit orbit-two"></div><div class="preview-center"><div class="preview-glyph">◌</div><strong>等待渲染器接入</strong><span>当前没有可显示的角色素材</span></div><div class="stage-footer"><span>OUTPUT <b>—</b></span><span>FPS <b>—</b></span><span>LATENCY <b>—</b></span></div></div></section>
+        <section class="panel status-panel"><div class="panel-head"><div><div class="panel-title">系统状态</div><div class="panel-hint">实时连接与资源状态</div></div><span class="icon-muted">⌁</span></div><div class="status-list">
+          <div class="status-row"><span class="status-icon violet">✧</span><div><b>决策引擎</b><small>尚未连接</small></div><span class="status-chip disconnected"><i></i>离线</span></div>
+          <div class="status-row"><span class="status-icon pink">♫</span><div><b>语音生成</b><small>尚未连接</small></div><span class="status-chip disconnected"><i></i>离线</span></div>
+          <div class="status-row"><span class="status-icon blue">▣</span><div><b>视频渲染</b><small>尚未连接</small></div><span class="status-chip disconnected"><i></i>离线</span></div>
+          <div class="status-row"><span class="status-icon green">◉</span><div><b>推流输出</b><small>OBS / 平台</small></div><span class="status-chip disconnected"><i></i>离线</span></div>
+        </div><div class="status-foot"><span>当前动作</span><strong id="current-action">自然待机</strong></div></section>
+      </div>
+
+      <div class="metric-grid"><div class="metric panel"><div class="metric-top"><span>直播间人数</span><span class="metric-icon violet">◉</span></div><div class="metric-value" id="viewer-count">—</div><div class="metric-foot">未接入平台事件</div></div><div class="metric panel"><div class="metric-top"><span>已记录事件</span><span class="metric-icon blue">⌁</span></div><div class="metric-value" id="event-count">0</div><div class="metric-foot">本地 SQLite 持久化</div></div><div class="metric panel"><div class="metric-top"><span>记忆观众</span><span class="metric-icon pink">♧</span></div><div class="metric-value" id="fan-count">0</div><div class="metric-foot">互动后写入</div></div><div class="metric panel"><div class="metric-top"><span>API 费用</span><span class="metric-icon green">◇</span></div><div class="metric-value">—</div><div class="metric-foot">未连接付费服务</div></div></div>
+
+      <div class="lower-grid">
+        <section class="panel" id="events"><div class="panel-head"><div><div class="panel-title">互动事件模拟器</div><div class="panel-hint">只用于本地开发验证，事件会明确标记为模拟</div></div><span class="sim-badge">SIMULATOR</span></div><div class="form-grid"><label>观众 ID<input id="user-id" value="test_fan_01" maxlength="128" /></label><label>昵称<input id="nickname" value="小星星" maxlength="64" /></label><label class="wide">弹幕 / 礼物名称<input id="event-content" value="晚上好呀" maxlength="500" /></label></div><div class="event-buttons"><button class="button secondary" onclick="sendEvent('chat')"><span>▤</span>模拟弹幕</button><button class="button secondary" onclick="sendEvent('follow')"><span>＋</span>模拟关注</button><button class="button secondary gift-button" onclick="sendEvent('gift')"><span>✧</span>模拟礼物</button></div><div class="event-footnote"><i></i>模拟事件不会连接真实直播平台</div></section>
+
+        <section class="panel" id="actions"><div class="panel-head"><div><div class="panel-title">动作控制</div><div class="panel-hint">动作会记录到本地日志，当前无画面执行器</div></div><span class="icon-muted">⌘</span></div><div class="action-grid" id="action-grid"></div></section>
+      </div>
+
+      <div class="lower-grid bottom-grid"><section class="panel" id="memory"><div class="panel-head"><div><div class="panel-title">观众记忆查询</div><div class="panel-hint">按平台用户 ID 查询本地保存的互动记录</div></div><span class="icon-muted">⌕</span></div><div class="lookup"><input id="lookup-id" placeholder="输入观众 ID"/><button class="button secondary" onclick="lookupFan()">查询</button></div><div id="fan-result" class="empty-result">当前没有已查询的观众</div></section>
+        <section class="panel" id="logs"><div class="panel-head"><div><div class="panel-title">最近事件</div><div class="panel-hint">本地事件和动作日志</div></div><span class="live-indicator"><i></i>LOCAL LOG</span></div><div class="log-list" id="log-list"><div class="empty-result">暂无事件记录</div></div></section></div>
+      <footer><span>VIRTUAL LIVE STUDIO</span><span>Stage 01 · Local development</span></footer>
+    </section>
+  </main>
+  <div class="toast" id="toast"></div>
+  <dialog id="confirm-stop"><form method="dialog"><div class="modal-icon">!</div><h2>确认紧急停止？</h2><p>将立即停止当前会话并拒绝新的事件输入。你可以重新启动本地模拟会话。</p><div class="modal-actions"><button class="button secondary">返回</button><button class="button danger" value="confirm" id="confirm-stop-button">紧急停止</button></div></form></dialog>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+# Architecture
+
+## Current runtime
+
+```text
+Local operator dashboard
+          |
+       FastAPI API ---- SQLite (fans, events, behavior logs)
+          |
+   allowlisted scheduler
+      /           \
+ deterministic    optional decision-engine interface
+ gift rules        (OpenAI adapter pending credentials)
+      \           /
+     voice / avatar / stream interfaces (not connected yet)
+```
+
+The control panel currently drives a real local backend but its event buttons are explicitly a simulator. It does not render an avatar, synthesize speech, or send a stream. The service binds to `127.0.0.1` by default.
+
+## Boundaries
+
+- **EventSource**: platform-specific adapters emit normalized chat/follow/gift events.
+- **DecisionEngine**: returns the `BehaviorDecision` schema. The validator enforces enum values, speech size, priority, and safe fallbacks.
+- **ActionScheduler**: resolves priorities/interruption rules. Gift mappings are deterministic.
+- **MemoryStore**: SQLite persists only platform-local user ID, nickname, timestamps, counts, opted-in interests and short summaries.
+- **SpeechProvider**: interchangeable streaming/local/cloud TTS implementation.
+- **AvatarRenderer**: consumes speech audio and action state; LiveTalking is the first integration candidate.
+- **StreamOutput**: browser preview/WebRTC or OBS-compatible output, independently replaceable.
+- **Operator controls**: pause, resume, stop, emergency stop remain available regardless of AI state.
+
+Model output is data, never executable instructions. The browser cannot submit arbitrary commands.
+
+## Stage 0 decision
+
+Use Python 3.12 + FastAPI + SQLite for the local control plane; plain HTML/CSS/JS keeps setup small. Keep LiveTalking as the leading integrated avatar candidate because its current repository documents API-driven text/audio, action video orchestration and WebRTC/RTMP output. Start in its documented Linux/CUDA environment, not native Windows on this machine. For a custom lip-sync path, evaluate MuseTalk. LivePortrait is useful for portrait motion but is not a speaking renderer by itself.
+
+The current host is Windows 11, Ryzen 7 7840HS, 48 GiB RAM and integrated Radeon 780M (reported 4 GiB adapter memory); no NVIDIA CUDA device or `nvidia-smi` is present. The host can run control-plane work, but does not meet LiveTalking's published RTX 3060 Wav2Lip / RTX 3080 Ti MuseTalk recommendations. It is not a credible target for live photorealistic lip-sync at 25 FPS. WSL2 has not been detected or evaluated. A qualified CUDA GPU (local or authorized remote) is required before renderer performance acceptance.
+
+## Interfaces
+
+- `POST /api/events`: normalized event ingestion; simulation flag is mandatory for the local simulator.
+- `POST /api/actions`: allowlisted operator-triggered action.
+- `POST /api/control/{start,pause,resume,stop,emergency-stop}`: operator lifecycle controls.
+- `GET /api/status`, `GET /api/logs`, `GET /api/fans/{user_id}`: local status and observability.
+- `GET /api/actions/catalog`: action catalog and transition/gift metadata.
