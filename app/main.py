@@ -20,10 +20,6 @@ from pydantic import BaseModel, Field, field_validator
 
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = ROOT / "data"
-DB_PATH = DATA_DIR / "livestream.sqlite3"
-WEB_DIR = ROOT / "web"
-DATA_DIR.mkdir(exist_ok=True)
 
 
 def load_local_env() -> None:
@@ -41,6 +37,10 @@ def load_local_env() -> None:
 
 
 load_local_env()
+DATA_DIR = Path(os.getenv("DATA_DIR") or ROOT / "data").expanduser().resolve()
+DB_PATH = DATA_DIR / "livestream.sqlite3"
+WEB_DIR = ROOT / "web"
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 @asynccontextmanager
 async def app_lifespan(_app):
