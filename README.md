@@ -1,6 +1,6 @@
 # AI Virtual Livestream
 
-An operator-controlled, modular foundation for an AI virtual livestream host. This repository currently provides a real local control API, event simulator, allowlisted priority action scheduler, event logs, SQLite audience memory and an OpenAI structured-decision adapter. It explicitly does **not** yet render a humanlike avatar, produce speech or stream to OBS/platforms.
+An operator-controlled, modular foundation for an AI virtual livestream host. This repository currently provides a real local control API, event simulator, allowlisted priority action scheduler, event logs, SQLite audience memory and an OpenAI structured-decision adapter. It does not yet render an avatar or stream to OBS/platforms. It can generate and serve a local Windows Chinese SAPI WAV preview, and can synthesize configured AI decisions through that adapter.
 
 The operator UI identifies the host as AI generated. All test events are marked simulated. The service listens on localhost only by default.
 
@@ -41,13 +41,13 @@ The voice and renderer interfaces remain disconnected. The decision adapter has 
 
 The API schema is visible at [http://127.0.0.1:8765/docs](http://127.0.0.1:8765/docs).
 
-The dashboard also saves a persona and exact gift-to-action mappings locally. The selected voice provider/ID are configuration metadata only; no speech synthesis is connected yet.
+The dashboard also saves a persona and exact gift-to-action mappings locally. The Windows SAPI provider and selected Microsoft Chinese voice are functional. OpenAI Realtime and the open-source provider remain configuration options without a connected runtime adapter.
 
 Event IDs are deduplicated. Automatic repeat welcomes, same-viewer gift actions, and model-selected actions have separate cooldowns; operator-triggered actions remain under the operator's control.
 
 Audience memory retention is off by default. Set a retention period in the dashboard to enable a daily expiry purge; individual memory and associated event history can also be deleted directly.
 
-The resource panel samples CPU and system memory from the local OS. It reports GPU/VRAM as unavailable until an avatar renderer supplies measured values; token counts are shown as usage and are not presented as currency cost.
+The resource panel samples CPU and system memory from the local OS. It reports GPU/VRAM as unavailable until an avatar renderer supplies measured values; token counts are shown as usage and are not presented as currency cost. Speech preview WAV files are written under the ignored local `data/audio` directory.
 
 ## Next requirements
 

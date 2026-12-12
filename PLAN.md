@@ -19,7 +19,8 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 - [x] Create a web control panel with explicitly simulated event controls and AI disclosure.
 - [x] Verify API and dashboard delivery with HTTP smoke checks and automated backend tests.
 - [ ] Attach licensed adult avatar media and run a real lip-sync renderer.
-- [ ] Generate spoken Chinese audio and verify synchronized rendered preview.
+- [x] Generate and serve a local Chinese WAV with Windows SAPI.
+- [ ] Verify natural, low-latency speech and synchronized rendered preview with the licensed avatar pipeline.
 
 ## Stage 2 — Decision engine
 

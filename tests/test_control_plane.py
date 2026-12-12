@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+import os
 from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
@@ -121,6 +122,29 @@ class ControlPlaneTests(unittest.TestCase):
             "kind": "gift", "user_id": "viewer-6", "content": "星星礼物", "simulated": True,
         }).json()
         self.assertEqual(event["decision"]["action"], "nod")
+
+    @unittest.skipUnless(os.name == "nt", "Windows SAPI is only available on Windows")
+    def test_windows_sapi_preview_generates_and_serves_chinese_wav(self):
+        from app import speech
+
+        original_audio_dir = speech.AUDIO_DIR
+        speech.AUDIO_DIR = Path(self.tempdir.name) / "audio"
+        try:
+            saved = self.client.put("/api/settings/profile", json={
+                "display_name": "小云", "persona": "", "voice_provider": "windows_sapi",
+                "voice_id": "Microsoft Huihui Desktop",
+            })
+            self.assertEqual(saved.status_code, 200)
+            preview = self.client.post("/api/speech/preview", json={"text": "你好，欢迎来到直播间。"})
+            self.assertEqual(preview.status_code, 200, preview.text)
+            audio = self.client.get(preview.json()["audio_url"])
+            self.assertEqual(audio.status_code, 200)
+            self.assertEqual(audio.headers["content-type"], "audio/wav")
+            self.assertEqual(audio.headers["content-disposition"], "inline")
+            self.assertTrue(audio.content.startswith(b"RIFF"))
+            self.assertEqual(self.client.get("/api/audio/../livestream.sqlite3").status_code, 404)
+        finally:
+            speech.AUDIO_DIR = original_audio_dir
 
     def test_local_metrics_are_real_and_unavailable_gpu_is_not_fabricated(self):
         response = self.client.get("/api/metrics")

@@ -44,3 +44,17 @@ These projects are not drop-in compatible at the Python environment level: their
 - **Avatar/voice:** approved adult asset and action-media rights documented; Chinese speech audibly plays; generated mouth is synchronized against the same audio; switch between idle/talk/dance inspected for identity discontinuity.
 - **Performance:** collect actual output resolution/FPS, audio-to-first-frame latency, event-to-audio latency, action latency, CPU/RAM/GPU/VRAM and temperature on the chosen machine. Targets remain 1080p/25 FPS, 3 seconds and 500 ms; none are yet measured.
 - **Streaming/stability:** capture through OBS, verify AI disclosure, operate for 8 hours and inspect memory/VRAM drift and recovery logs.
+
+
+## 2026-12-12 — Local Chinese speech evaluation
+
+- Added a `windows_sapi` speech adapter for an actual local WAV preview and for synthesizing validated OpenAI decision text when that provider is selected. It uses installed Microsoft Mandarin voices, accepts only known voice names, and never interprets user text as PowerShell code. Audio files are generated in ignored `data/audio` storage and served only by UUID filename. This is a development fallback, not a claim of natural livestream-quality speech.
+- Evaluated the community [CosyVoice.cpp](https://github.com/Lourdle/cosyvoice.cpp) C++ runtime on this host instead of relying on published latency claims. The runtime code is MIT, the CosyVoice model pack declares Apache-2.0, and Windows CPU backend loaded on Ryzen 7 7840HS. With Fun-CosyVoice3-0.5B Q8_0, 12 CPU threads generated an 11.24-second 24 kHz Chinese WAV in 28.04 seconds of synthesis (29.10 seconds total). Real-time factor was approximately 2.50, so it misses live response requirements on this machine. The local tokenizer frontend took 2.94 seconds on an 8.89-second reference clip.
+- The downloaded CosyVoice runtime, GGML libraries, ONNX frontend models, model weights and test files are stored under `D:\CodexData\CodexDownloads\beautifyLive-tts`; they are not checked into the project. The machine's AMD Radeon 780M was not used because the runtime's tested Vulkan device list does not include AMD; the CPU measurement is the accepted result. The available system SAPI voice is acceptable for functional playback validation only.
+- Retain a pluggable renderer/TTS architecture. Use an authorized external TTS voice or a qualified accelerated runtime after the user provides any needed API credentials/billing authorization or a licensed reference voice. A photorealistic avatar and its talking/dancing source media remain necessary to validate lip-sync and continuity.
+
+References:
+- [CosyVoice.cpp runtime, usage, backend notes and license](https://github.com/Lourdle/cosyvoice.cpp)
+- [CosyVoice.cpp releases](https://github.com/Lourdle/cosyvoice.cpp/releases)
+- [CosyVoice3 GGUF model card and license](https://huggingface.co/Lourdle/Fun-CosyVoice3-0.5B-2512-GGUF)
+- [Official CosyVoice models and upstream code](https://github.com/QwenLM/CosyVoice)

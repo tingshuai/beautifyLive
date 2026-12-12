@@ -14,9 +14,11 @@
 - [x] Ground configured chat decisions in stored fan memory and recent logged interactions
 - [x] Opt-in memory/event retention policy and daily expiry purge
 - [x] Runtime HTTP smoke verification
-- [x] Automated control-plane tests (11 passed)
+- [x] Automated control-plane and Windows SAPI audio endpoint tests (12 passed)
 - [ ] Obtain authorized adult avatar and dance/talking media
-- [ ] Connect a licensed low-latency Chinese TTS / avatar pipeline
+- [x] Add a real Windows Chinese SAPI WAV preview and voice selection in the control panel
+- [x] Benchmark an open-source Chinese TTS model on the available CPU; record why it is not selected for live speech
+- [ ] Connect a natural, low-latency Chinese TTS / avatar pipeline
 - [x] Implement the OpenAI Responses decision adapter and test schema validation with mocked responses
 - [ ] Supply OpenAI API credentials/model and verify a live decision call
 - [ ] Integrate OBS and authorized platform event sources

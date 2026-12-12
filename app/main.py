@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import platform
@@ -170,7 +171,7 @@ class FanMemoryUpdate(BaseModel):
 class HostProfileInput(BaseModel):
     display_name: str = Field(default="", max_length=64)
     persona: str = Field(default="", max_length=4000)
-    voice_provider: Literal["unconfigured", "openai_realtime", "open_source"] = "unconfigured"
+    voice_provider: Literal["unconfigured", "openai_realtime", "open_source", "windows_sapi"] = "unconfigured"
     voice_id: str = Field(default="", max_length=128)
 
     @field_validator("display_name", "persona", "voice_id")
@@ -190,6 +191,18 @@ class GiftRulesInput(BaseModel):
 
 class PrivacySettingsInput(BaseModel):
     retention_days: int = Field(default=0, ge=0, le=3650)
+
+
+class SpeechPreviewInput(BaseModel):
+    text: str = Field(min_length=1, max_length=240)
+
+    @field_validator("text")
+    @classmethod
+    def trim_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Speech text cannot be blank")
+        return value
 
 
 def add_behavior(action: str, source: str, detail: str, priority: int | None = None, interruptible: bool | None = None, cooldown: tuple[str, str, int] | None = None) -> dict:
@@ -357,9 +370,10 @@ def get_status():
         events = db.execute("SELECT COUNT(*) n FROM event_log").fetchone()["n"]
         usage = db.execute("SELECT COALESCE(SUM(input_tokens),0) input, COALESCE(SUM(output_tokens),0) output, COUNT(*) calls FROM ai_usage").fetchone()
     llm_configured = bool(os.getenv("OPENAI_API_KEY") and os.getenv("OPENAI_DECISION_MODEL"))
+    voice_profile = get_profile()
     with state_lock:
         current_state = dict(state)
-    return {**current_state, "fans_remembered": fans, "events_recorded": events, "llm": "configured_unverified" if llm_configured else "not_configured", "ai_usage": dict(usage), "voice_disclosure": "AI-generated voice when connected", "ai_disclosure": "This is an AI virtual host.", "data_dir": str(DATA_DIR)}
+    return {**current_state, "speech_provider": voice_profile.get("voice_provider", "unconfigured"), "fans_remembered": fans, "events_recorded": events, "llm": "configured_unverified" if llm_configured else "not_configured", "ai_usage": dict(usage), "voice_disclosure": "AI-generated voice when connected", "ai_disclosure": "This is an AI virtual host.", "data_dir": str(DATA_DIR)}
 
 
 @app.get("/api/actions/catalog")
@@ -372,6 +386,34 @@ def get_profile():
     with closing(connect_db()) as db:
         row = db.execute("SELECT value FROM app_settings WHERE key='host_profile'").fetchone()
     return json.loads(row["value"]) if row else {"display_name": "", "persona": "", "voice_provider": "unconfigured", "voice_id": ""}
+
+
+@app.post("/api/speech/preview")
+def speech_preview(request: SpeechPreviewInput):
+    profile = get_profile()
+    if profile.get("voice_provider") != "windows_sapi":
+        raise HTTPException(409, "Select Windows SAPI in the voice provider setting first")
+    from .speech import SpeechUnavailable, synthesize_windows_sapi
+
+    try:
+        filename = synthesize_windows_sapi(request.text, profile.get("voice_id", ""))
+    except SpeechUnavailable as exc:
+        raise HTTPException(503, str(exc)) from None
+    with state_lock:
+        state["speech"] = "ready"
+    return {"audio_url": f"/api/audio/{filename}", "provider": "windows_sapi", "format": "wav", "text": request.text}
+
+
+@app.get("/api/audio/{filename}")
+def get_audio(filename: str):
+    if len(filename) != 36 or not filename.endswith(".wav") or any(char not in "0123456789abcdef-" for char in filename[:-4]):
+        raise HTTPException(404, "Audio file not found")
+    from .speech import AUDIO_DIR
+
+    path = AUDIO_DIR / filename
+    if not path.is_file():
+        raise HTTPException(404, "Audio file not found")
+    return FileResponse(path, media_type="audio/wav", headers={"Content-Disposition": "inline"})
 
 
 def read_privacy_settings() -> dict:
@@ -405,6 +447,8 @@ def save_profile(profile: HostProfileInput):
     with closing(connect_db()) as db:
         db.execute("INSERT INTO app_settings(key,value,updated_at) VALUES('host_profile',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at", (json.dumps(payload, ensure_ascii=False), now_iso()))
         db.commit()
+    with state_lock:
+        state["speech"] = "configured" if profile.voice_provider == "windows_sapi" else "disconnected"
     return payload
 
 
@@ -506,7 +550,8 @@ async def ingest_event(ev: EventInput):
         except sqlite3.IntegrityError:
             with closing(connect_db()) as db:
                 existing = db.execute("SELECT decision,created_at FROM event_log WHERE event_id=?", (ev.event_id,)).fetchone()
-            return {"accepted": True, "duplicate": True, "simulated": ev.simulated, "decision": json.loads(existing["decision"]), "speech_generated": False, "original_at": existing["created_at"]}
+            prior_decision = json.loads(existing["decision"])
+            return {"accepted": True, "duplicate": True, "simulated": ev.simulated, "decision": prior_decision, "speech_generated": bool(prior_decision.get("audio_url")), "original_at": existing["created_at"]}
     created = now_iso()
     decision = event_decision(ev)
     if ev.kind == "chat" and ev.simulated and os.getenv("OPENAI_API_KEY") and os.getenv("OPENAI_DECISION_MODEL"):
@@ -529,6 +574,20 @@ async def ingest_event(ev: EventInput):
                 "current_action": state["current_action"], "viewer_count": state["viewer_count"],
             }, fan_memory, profile)
             decision = {**model_decision.model_dump(), "reason": "OpenAI structured decision passed local validation; renderer disconnected"}
+            with state_lock:
+                emergency_active = state["emergency_stopped"]
+            if emergency_active:
+                decision.update(action=None, speech=None, reason="emergency stop became active before speech synthesis")
+            elif profile.get("voice_provider") == "windows_sapi":
+                from .speech import SpeechUnavailable, synthesize_windows_sapi
+
+                try:
+                    audio_filename = await asyncio.to_thread(synthesize_windows_sapi, model_decision.speech, profile.get("voice_id", ""))
+                    decision["audio_url"] = f"/api/audio/{audio_filename}"
+                    with state_lock:
+                        state["speech"] = "ready"
+                except SpeechUnavailable as exc:
+                    decision["speech_error"] = str(exc)
             cooldown = (ev.user_id, "chat", 8) if ev.user_id else None
             scheduled = add_behavior(model_decision.action, "llm", f"emotion={model_decision.emotion}; priority={model_decision.priority}", model_decision.priority, model_decision.interruptible, cooldown)
             if not scheduled["accepted"]:
@@ -554,7 +613,7 @@ async def ingest_event(ev: EventInput):
             db.execute("""INSERT INTO fans(user_id,nickname,first_seen,last_seen,interaction_count)
                 VALUES(?,?,?,?,1) ON CONFLICT(user_id) DO UPDATE SET nickname=excluded.nickname,last_seen=excluded.last_seen,interaction_count=fans.interaction_count+1""", (ev.user_id, ev.nickname or ev.user_id, created, created))
         db.commit()
-    return {"accepted": True, "simulated": ev.simulated, "decision": decision, "speech_generated": False}
+    return {"accepted": True, "simulated": ev.simulated, "decision": decision, "speech_generated": bool(decision.get("audio_url"))}
 
 
 @app.post("/api/actions")

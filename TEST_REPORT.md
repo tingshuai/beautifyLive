@@ -15,11 +15,13 @@
 
 - The FastAPI service started successfully at `http://127.0.0.1:8765`; `GET /api/health` returned `ok: true`.
 - The dashboard HTML was served by the running app and had the expected page title.
+- Windows SAPI acceptance: the HTTP smoke selected the installed Microsoft Huihui Desktop zh-CN voice (the dashboard exposes this same setting), `POST /api/speech/preview` generated a WAV and `GET /api/audio/{filename}` returned HTTP 200. ffprobe verified PCM signed 16-bit, 22,050 Hz, mono audio; the checked sample was 3.87 seconds. The test created the clip with the local OS voice; it does not establish naturalness comparable to a human or low-latency avatar lip-sync.
+- Open-source TTS benchmark: CosyVoice.cpp v0.2.1 with Fun-CosyVoice3-0.5B-2512 Q8_0, CPU backend on the AMD Ryzen 7 7840HS (12 threads), synthesized an 11.24-second 24 kHz mono float WAV from Chinese text in 28.04 seconds of TTS generation (29.10 seconds total including load). Effective real-time factor was about 2.50, far slower than live use; prompt frontend preparation took 2.94 seconds. CPU backend loaded correctly. This is an actual measurement, not a project-reported claim.
 - The action catalog returned all 10 allowlisted action IDs.
 - Start control transitioned to running.
 - A simulated “舞蹈礼物” event selected `dance_a` deterministically and persisted the audience interaction in SQLite.
 - Unknown action `run_shell` was rejected; an event submitted after emergency stop was rejected.
-- `python -m unittest discover -s tests -v`: 11 tests passed (rule dispatch + deduplication + memory persistence, priority conflict handling, same-viewer cooldown, opt-in retention and expiry purge, unregistered live input/action rejection, emergency-stop behavior, editable/forgettable memory, persisted persona/gift rules, honest metrics reporting, and OpenAI schema validation with mocked responses including persona/recent-history context).
+- `python -m unittest discover -s tests -v`: 12 tests passed (including real Windows SAPI Chinese WAV generation and playback-route testing: rule dispatch + deduplication + memory persistence, priority conflict handling, same-viewer cooldown, opt-in retention and expiry purge, unregistered live input/action rejection, emergency-stop behavior, editable/forgettable memory, persisted persona/gift rules, honest metrics reporting, and OpenAI schema validation with mocked responses including persona/recent-history context).
 - `node --check web/app.js`: passed.
 - Final HTTP smoke against the running service: health, HTML and CSS delivery passed; LLM state correctly reported `not_configured`; a dance gift mapped to `dance_a`; duplicate event ID was ignored without increasing the fan's interaction count; fan memory was retrieved and deleted; a lower-priority wave was rejected while the dance intent was active; stop control worked.
 - Settings HTTP smoke: dashboard exposed the settings panel, the operator profile and exact gift/action rules persisted, the custom rule triggered the configured `nod` action, and temporary test settings were restored afterward.
@@ -32,10 +34,10 @@
 ## Acceptance gaps
 
 - This validates the local backend and dashboard delivery only. The preview intentionally shows no character because no licensed adult avatar media is supplied.
-- No OpenAI API key/model is configured, so live structured decisions and generated Chinese voice remain unverified. Adapter tests use mocked responses and do not incur API charges.
+- No OpenAI API key/model is configured, so live structured decisions and automatic AI replies remain unverified. Windows SAPI voice preview and WAV serving are tested, but that voice is only a local fallback baseline. Adapter tests use mocked responses and do not incur API charges.
 - The machine lacks an NVIDIA CUDA GPU; real-time photorealistic lip-sync has not been run.
 - OBS is not installed/connected, and no platform event adapter is configured.
 
 ## Known unverified targets
 
-No photorealistic renderer, Chinese TTS, full-body media, OBS output, platform connector, 1080p/25 FPS performance, 3-second response latency, 500 ms action latency or 8-hour stability has been demonstrated.
+No photorealistic renderer, natural livestream-grade TTS, full-body media, OBS output, platform connector, 1080p/25 FPS performance, 3-second event-to-speech latency, 500 ms rendered action latency or 8-hour stability has been demonstrated. The CPU CosyVoice benchmark missed real-time synthesis and is unsuitable for this host without acceleration or an external TTS service.

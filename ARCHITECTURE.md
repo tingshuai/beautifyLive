@@ -12,10 +12,10 @@ Local operator dashboard
    deterministic    OpenAI Responses API adapter
    gift rules        (strict JSON Schema + local Pydantic validation)
       \           /
-     voice / avatar / stream interfaces (not connected yet)
+     Windows SAPI preview adapter / avatar / stream interfaces
 ```
 
-The control panel currently drives a real local backend but its event buttons are explicitly a simulator. Actions are allowlisted, priority-scheduled, timed and logged; no animation executor or renderer is connected yet. It does not render an avatar, synthesize speech, or send a stream. The service binds to `127.0.0.1` by default.
+The control panel currently drives a real local backend but its event buttons are explicitly a simulator. Actions are allowlisted, priority-scheduled, timed and logged; no animation executor or renderer is connected yet. It does not render an avatar or send a stream. A local Windows SAPI adapter generates Mandarin WAV previews; configured OpenAI decisions can pass their validated speech text to that adapter. The service binds to `127.0.0.1` by default.
 
 ## Boundaries
 
@@ -23,7 +23,7 @@ The control panel currently drives a real local backend but its event buttons ar
 - **DecisionEngine**: returns the `BehaviorDecision` schema. The validator enforces enum values, speech size, priority, and safe fallbacks.
 - **ActionScheduler**: resolves catalog priority/interruption rules and action duration in local session state. It records intent but does not execute animation assets. Gift mappings are deterministic.
 - **MemoryStore**: SQLite persists only platform-local user ID, nickname, timestamps, counts, opted-in interests and short summaries.
-- **SpeechProvider**: interchangeable streaming/local/cloud TTS implementation.
+- **SpeechProvider**: interchangeable TTS boundary. A Windows SAPI adapter now generates local WAV files for manual preview and configured decision speech. It is a baseline system voice, not a validated natural livestream voice. CosyVoice.cpp is an open-source candidate, but the measured CPU result is too slow for current interactive targets.
 - **AvatarRenderer**: consumes speech audio and action state; LiveTalking is the first integration candidate.
 - **StreamOutput**: browser preview/WebRTC or OBS-compatible output, independently replaceable.
 - **Operator controls**: pause, resume, stop, emergency stop remain available regardless of AI state.
@@ -43,3 +43,4 @@ The current host is Windows 11, Ryzen 7 7840HS, 48 GiB RAM and integrated Radeon
 - `POST /api/control/{start,pause,resume,stop,emergency-stop}`: operator lifecycle controls.
 - `GET /api/status`, `GET /api/logs`, `GET /api/fans/{user_id}`: local status and observability.
 - `GET /api/actions/catalog`: action catalog and transition/gift metadata.
+- `POST /api/speech/preview` and `GET /api/audio/{filename}`: local Chinese WAV generation and safe playback.
