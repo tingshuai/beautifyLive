@@ -22,6 +22,12 @@
 
 ## Research sources
 
+### 2026-12-12 repository recheck
+
+- Rechecked the upstream [LiveTalking repository](https://github.com/lipku/LiveTalking) and its current README. The Apache-2.0 project has an API, WebRTC/RTMP/virtual-camera output, custom idle-video sequencing, and performance guidance that says both inference and final output must reach 25 FPS; its published examples are RTX 3060 for Wav2Lip and RTX 3080 Ti for MuseTalk. The README also asks that videos built from the project and published on Bilibili, WeChat Channels or Douyin carry LiveTalking attribution/watermark. Treat that as a release condition if this engine is selected. Its current setup documents Ubuntu 22.04, Python 3.12 and CUDA 12.8, so its mature interfaces do not make it compatible with this AMD-only host.
+- The [MuseTalk upstream README](https://github.com/TMElyralab/MuseTalk) still gives a CUDA 11.7/11.8 and Python 3.10 setup; its benchmark claim is 30+ FPS on a Tesla V100. It requires a separate realtime service integration, face-video/compositor and TTS, and the required model components have individual provenance/license terms. This reinforces the decision to keep it isolated behind a renderer interface rather than install its dependency stack into the control process.
+- The [LivePortrait repository](https://github.com/KlingAIResearch/LivePortrait) is the current upstream destination for the former KwaiVGI URL. Keep the earlier commercial-use caveat for bundled InsightFace detector weights; replacing the detector alone does not supply audio-driven lip sync, full-body motion or streaming.
+
 - **Higher-end real-time avatar candidates:** [SenseNova-Realita](https://github.com/OpenSenseNova/SenseNova-Realita) is Apache-2.0 code but uses separately licensed MiniMax-H3 weights; its release report targets 24 FPS on 4–8 RTX 5090 GPUs. [Vidu S3](https://github.com/shengshu-ai/Vidu-S3) offers promptable body movement and 1080p output, while its model weights have a separate community license and published Studio setup calls for multiple high-memory NVIDIA GPUs. Neither matches this host; do not treat source-code licenses as granting model-weight rights.
 - [MiniMax H3 model license](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE)
 - [Vidu S3 model weights and license](https://huggingface.co/GensPI/Vidu-S3)
