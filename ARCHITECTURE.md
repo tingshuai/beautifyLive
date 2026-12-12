@@ -23,7 +23,7 @@ The control panel currently drives a real local backend but its event buttons ar
 - **DecisionEngine**: returns the `BehaviorDecision` schema. The validator enforces enum values, speech size, priority, and safe fallbacks.
 - **ActionScheduler**: resolves catalog priority/interruption rules and action duration in local session state. It records intent but does not execute animation assets. Gift mappings are deterministic.
 - **MemoryStore**: SQLite persists only platform-local user ID, nickname, timestamps, counts, opted-in interests and short summaries.
-- **SpeechProvider**: interchangeable TTS boundary. A Windows SAPI adapter now generates local WAV files for manual preview and configured decision speech. It is a baseline system voice, not a validated natural livestream voice. CosyVoice.cpp is an open-source candidate, but the measured CPU result is too slow for current interactive targets.
+- **SpeechProvider**: interchangeable TTS boundary. Windows SAPI generates local preview WAVs. A server-side OpenAI Realtime WebSocket adapter can convert validated decision text into 24 kHz PCM WAV audio. Both are verified locally or with mocked protocol events; Realtime has not been live-tested without credentials. CosyVoice.cpp is documented as a candidate but measured too slow on this CPU.
 - **AvatarRenderer**: consumes speech audio and action state; LiveTalking is the first integration candidate.
 - **StreamOutput**: browser preview/WebRTC or OBS-compatible output, independently replaceable.
 - **Operator controls**: pause, resume, stop, emergency stop remain available regardless of AI state.

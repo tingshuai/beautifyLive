@@ -371,9 +371,11 @@ def get_status():
         usage = db.execute("SELECT COALESCE(SUM(input_tokens),0) input, COALESCE(SUM(output_tokens),0) output, COUNT(*) calls FROM ai_usage").fetchone()
     llm_configured = bool(os.getenv("OPENAI_API_KEY") and os.getenv("OPENAI_DECISION_MODEL"))
     voice_profile = get_profile()
+    voice_provider = voice_profile.get("voice_provider", "unconfigured")
+    speech_configured = voice_provider == "windows_sapi" or (voice_provider == "openai_realtime" and bool(os.getenv("OPENAI_API_KEY")))
     with state_lock:
         current_state = dict(state)
-    return {**current_state, "speech_provider": voice_profile.get("voice_provider", "unconfigured"), "fans_remembered": fans, "events_recorded": events, "llm": "configured_unverified" if llm_configured else "not_configured", "ai_usage": dict(usage), "voice_disclosure": "AI-generated voice when connected", "ai_disclosure": "This is an AI virtual host.", "data_dir": str(DATA_DIR)}
+    return {**current_state, "speech_provider": voice_provider, "speech_configured": speech_configured, "fans_remembered": fans, "events_recorded": events, "llm": "configured_unverified" if llm_configured else "not_configured", "ai_usage": dict(usage), "voice_disclosure": "AI-generated voice when connected", "ai_disclosure": "This is an AI virtual host.", "data_dir": str(DATA_DIR)}
 
 
 @app.get("/api/actions/catalog")
@@ -391,17 +393,20 @@ def get_profile():
 @app.post("/api/speech/preview")
 def speech_preview(request: SpeechPreviewInput):
     profile = get_profile()
-    if profile.get("voice_provider") != "windows_sapi":
-        raise HTTPException(409, "Select Windows SAPI in the voice provider setting first")
-    from .speech import SpeechUnavailable, synthesize_windows_sapi
+    from .speech import SpeechUnavailable, synthesize_openai_realtime, synthesize_windows_sapi
 
     try:
-        filename = synthesize_windows_sapi(request.text, profile.get("voice_id", ""))
+        if profile.get("voice_provider") == "windows_sapi":
+            filename = synthesize_windows_sapi(request.text, profile.get("voice_id", ""))
+        elif profile.get("voice_provider") == "openai_realtime":
+            filename = synthesize_openai_realtime(request.text, profile.get("voice_id", ""))
+        else:
+            raise HTTPException(409, "Select an available speech provider first")
     except SpeechUnavailable as exc:
         raise HTTPException(503, str(exc)) from None
     with state_lock:
         state["speech"] = "ready"
-    return {"audio_url": f"/api/audio/{filename}", "provider": "windows_sapi", "format": "wav", "text": request.text}
+    return {"audio_url": f"/api/audio/{filename}", "provider": profile["voice_provider"], "format": "wav", "text": request.text}
 
 
 @app.get("/api/audio/{filename}")
@@ -448,7 +453,8 @@ def save_profile(profile: HostProfileInput):
         db.execute("INSERT INTO app_settings(key,value,updated_at) VALUES('host_profile',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at", (json.dumps(payload, ensure_ascii=False), now_iso()))
         db.commit()
     with state_lock:
-        state["speech"] = "configured" if profile.voice_provider == "windows_sapi" else "disconnected"
+        ready_to_configure = profile.voice_provider == "windows_sapi" or (profile.voice_provider == "openai_realtime" and bool(os.getenv("OPENAI_API_KEY")))
+        state["speech"] = "configured" if ready_to_configure else "disconnected"
     return payload
 
 
@@ -578,11 +584,12 @@ async def ingest_event(ev: EventInput):
                 emergency_active = state["emergency_stopped"]
             if emergency_active:
                 decision.update(action=None, speech=None, reason="emergency stop became active before speech synthesis")
-            elif profile.get("voice_provider") == "windows_sapi":
-                from .speech import SpeechUnavailable, synthesize_windows_sapi
+            elif profile.get("voice_provider") in ("windows_sapi", "openai_realtime"):
+                from .speech import SpeechUnavailable, synthesize_openai_realtime, synthesize_windows_sapi
 
                 try:
-                    audio_filename = await asyncio.to_thread(synthesize_windows_sapi, model_decision.speech, profile.get("voice_id", ""))
+                    synthesize = synthesize_windows_sapi if profile["voice_provider"] == "windows_sapi" else synthesize_openai_realtime
+                    audio_filename = await asyncio.to_thread(synthesize, model_decision.speech, profile.get("voice_id", ""))
                     decision["audio_url"] = f"/api/audio/{audio_filename}"
                     with state_lock:
                         state["speech"] = "ready"

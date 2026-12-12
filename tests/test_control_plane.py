@@ -1,6 +1,10 @@
 import tempfile
 import unittest
 import os
+import base64
+import json
+import sys
+import types
 from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
@@ -143,6 +147,47 @@ class ControlPlaneTests(unittest.TestCase):
             self.assertEqual(audio.headers["content-disposition"], "inline")
             self.assertTrue(audio.content.startswith(b"RIFF"))
             self.assertEqual(self.client.get("/api/audio/../livestream.sqlite3").status_code, 404)
+        finally:
+            speech.AUDIO_DIR = original_audio_dir
+
+    def test_openai_realtime_speech_adapter_builds_wav_from_stream_events(self):
+        from app import speech
+
+        audio_bytes = b"\x00\x00\x01\x00\x02\x00\x03\x00"
+
+        class FakeWebSocket:
+            def __init__(self):
+                self.sent = []
+                self.events = [
+                    {"type": "session.created"},
+                    {"type": "session.updated"},
+                    {"type": "response.output_audio.delta", "delta": base64.b64encode(audio_bytes).decode("ascii")},
+                    {"type": "response.done", "response": {"status": "completed"}},
+                ]
+
+            def __enter__(self): return self
+            def __exit__(self, *_args): return False
+            def send(self, value): self.sent.append(json.loads(value))
+            def recv(self, timeout=None): return json.dumps(self.events.pop(0))
+
+        fake_ws = FakeWebSocket()
+        fake_websockets = types.ModuleType("websockets")
+        fake_sync = types.ModuleType("websockets.sync")
+        fake_client = types.ModuleType("websockets.sync.client")
+        fake_client.connect = lambda *_args, **_kwargs: fake_ws
+        original_audio_dir = speech.AUDIO_DIR
+        speech.AUDIO_DIR = Path(self.tempdir.name) / "realtime-audio"
+        try:
+            with patch.dict(sys.modules, {"websockets": fake_websockets, "websockets.sync": fake_sync, "websockets.sync.client": fake_client}), patch.dict("os.environ", {"OPENAI_API_KEY": "test-only", "OPENAI_VOICE_MODEL": "gpt-realtime-2.1-mini"}):
+                filename = speech.synthesize_openai_realtime("你好呀，欢迎回来。", "marin")
+            import wave
+            with wave.open(str(speech.AUDIO_DIR / filename), "rb") as wav_file:
+                self.assertEqual(wav_file.getframerate(), 24000)
+                self.assertEqual(wav_file.getnchannels(), 1)
+                self.assertEqual(wav_file.readframes(wav_file.getnframes()), audio_bytes)
+            self.assertIn("gpt-realtime-2.1-mini", fake_ws.sent[0]["session"]["model"])
+            self.assertEqual(fake_ws.sent[1]["item"]["content"][0]["text"], "你好呀，欢迎回来。")
+            self.assertEqual(fake_ws.sent[2]["response"]["output_modalities"], ["audio"])
         finally:
             speech.AUDIO_DIR = original_audio_dir
 

@@ -29,7 +29,8 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 - [x] Implement server-side OpenAI Responses API calls with strict JSON Schema and local validation.
 - [x] Manage and pass the operator-edited persona to the decision adapter.
 - [x] Pass verified profile/memory plus up to five prior interactions into each configured chat decision.
-- [ ] Supply an API key/model and verify live responses.
+- [x] Implement the Realtime WebSocket speech adapter and test its audio-event decoding without network use.
+- [ ] Supply an API key/model and verify live decisions and paid speech quality/latency.
 - [ ] Verify memory-grounded returning-fan responses.
 
 ## Stage 3 — Actions and expressions

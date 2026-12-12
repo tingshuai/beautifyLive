@@ -25,13 +25,14 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765). The dashboard's chat/f
 
 Copy `.env.example` to `.env` and set `OPENAI_API_KEY` and `OPENAI_DECISION_MODEL` to enable structured decisions for simulated chat events. The server reads `.env`; never commit it. The adapter calls the Responses API, requests strict JSON Schema, validates it again locally, and stores only token counts and request metadata. Model-selected actions still pass the local action whitelist. A missing key, failed request, refusal or invalid response produces no speech or action.
 
-The voice and renderer interfaces remain disconnected. The decision adapter has only been verified with mocked API responses; a real API key and successful live call are still required for acceptance.
+The local Windows SAPI preview works. The OpenAI Realtime speech adapter is wired but requires an API key and paid API access; the avatar renderer remains disconnected. The Responses decision adapter has only been verified with mocked API responses until credentials are supplied.
 
 ## API
 
 - `GET /api/status`
 - `GET /api/actions/catalog`
 - `GET /api/logs`
+- `POST /api/speech/preview`, `GET /api/audio/{filename}`
 - `POST /api/events`
 - `POST /api/actions`
 - `POST /api/control/{start|pause|resume|stop|emergency-stop}`
@@ -41,7 +42,7 @@ The voice and renderer interfaces remain disconnected. The decision adapter has 
 
 The API schema is visible at [http://127.0.0.1:8765/docs](http://127.0.0.1:8765/docs).
 
-The dashboard also saves a persona and exact gift-to-action mappings locally. The Windows SAPI provider and selected Microsoft Chinese voice are functional. OpenAI Realtime and the open-source provider remain configuration options without a connected runtime adapter.
+The dashboard also saves a persona and exact gift-to-action mappings locally. The Windows SAPI provider and Microsoft Chinese voices are functional. To use OpenAI Realtime speech, select its provider, set `OPENAI_API_KEY` in the server `.env`, and optionally set `OPENAI_VOICE_MODEL` (defaults to `gpt-realtime-2.1-mini`) and a supported voice ID such as `marin` or `cedar`. Realtime audio generation uses paid API usage. The open-source model tested on this CPU was too slow for interactive use.
 
 Event IDs are deduplicated. Automatic repeat welcomes, same-viewer gift actions, and model-selected actions have separate cooldowns; operator-triggered actions remain under the operator's control.
 
