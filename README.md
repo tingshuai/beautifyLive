@@ -43,6 +43,8 @@ The API schema is visible at [http://127.0.0.1:8765/docs](http://127.0.0.1:8765/
 
 The dashboard also saves a persona and exact gift-to-action mappings locally. The selected voice provider/ID are configuration metadata only; no speech synthesis is connected yet.
 
+The resource panel samples CPU and system memory from the local OS. It reports GPU/VRAM as unavailable until an avatar renderer supplies measured values; token counts are shown as usage and are not presented as currency cost.
+
 ## Next requirements
 
 See `PLAN.md`, `TASKS.md`, `ARCHITECTURE.md`, `DECISIONS.md` and `TEST_REPORT.md`. Real avatar acceptance needs an authorized adult avatar/source video and licensed action media. Real OpenAI decisions require an API key and billing authorization. Real-time lip sync is expected to run on a CUDA GPU stronger than the current integrated AMD graphics.

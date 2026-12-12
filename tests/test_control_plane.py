@@ -107,6 +107,16 @@ class ControlPlaneTests(unittest.TestCase):
         }).json()
         self.assertEqual(event["decision"]["action"], "nod")
 
+    def test_local_metrics_are_real_and_unavailable_gpu_is_not_fabricated(self):
+        response = self.client.get("/api/metrics")
+        self.assertEqual(response.status_code, 200)
+        metrics = response.json()
+        self.assertIsNotNone(metrics["memory_total_bytes"])
+        self.assertGreater(metrics["memory_total_bytes"], 0)
+        self.assertIn(metrics["gpu_status"], ["renderer_disconnected", "connected"])
+        if metrics["gpu_status"] == "renderer_disconnected":
+            self.assertIsNone(metrics["gpu_memory_total_bytes"])
+
     def test_openai_adapter_validates_structured_decision(self):
         from app import decision_engine
 

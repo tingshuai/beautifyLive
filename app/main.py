@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import sqlite3
 import threading
 import time
@@ -208,6 +209,79 @@ def expire_action() -> None:
             state.update(current_action="idle", current_action_priority=0, current_action_interruptible=True, action_until=None)
 
 
+def _read_cpu_times() -> tuple[int, int] | None:
+    if platform.system() == "Windows":
+        import ctypes
+
+        class FileTime(ctypes.Structure):
+            _fields_ = [("low", ctypes.c_uint32), ("high", ctypes.c_uint32)]
+
+        idle, kernel, user = FileTime(), FileTime(), FileTime()
+        if not ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user)):
+            return None
+        total = lambda item: (item.high << 32) | item.low
+        return total(kernel) + total(user), total(idle)
+    try:
+        fields = Path("/proc/stat").read_text(encoding="ascii").splitlines()[0].split()[1:]
+        values = [int(value) for value in fields]
+        idle = values[3] + (values[4] if len(values) > 4 else 0)
+        return sum(values), idle
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def _read_memory() -> tuple[int, int] | None:
+    if platform.system() == "Windows":
+        import ctypes
+
+        class MemoryStatus(ctypes.Structure):
+            _fields_ = [
+                ("length", ctypes.c_uint32), ("memory_load", ctypes.c_uint32),
+                ("total_phys", ctypes.c_uint64), ("avail_phys", ctypes.c_uint64),
+                ("total_page_file", ctypes.c_uint64), ("avail_page_file", ctypes.c_uint64),
+                ("total_virtual", ctypes.c_uint64), ("avail_virtual", ctypes.c_uint64),
+                ("avail_extended_virtual", ctypes.c_uint64),
+            ]
+
+        status = MemoryStatus()
+        status.length = ctypes.sizeof(status)
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            return None
+        return int(status.total_phys), int(status.avail_phys)
+    try:
+        values = {}
+        for line in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
+            key, value, *_ = line.replace(":", "").split()
+            values[key] = int(value) * 1024
+        return values["MemTotal"], values["MemAvailable"]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def collect_metrics() -> dict:
+    before = _read_cpu_times()
+    time.sleep(0.12)
+    after = _read_cpu_times()
+    cpu_percent = None
+    if before and after:
+        total_delta = after[0] - before[0]
+        idle_delta = after[1] - before[1]
+        if total_delta > 0:
+            cpu_percent = round(max(0.0, min(100.0, (total_delta - idle_delta) * 100 / total_delta)), 1)
+    memory = _read_memory()
+    total, available = memory if memory else (None, None)
+    return {
+        "cpu_percent": cpu_percent,
+        "memory_total_bytes": total,
+        "memory_available_bytes": available,
+        "memory_used_percent": round((total - available) * 100 / total, 1) if total else None,
+        "gpu_status": "renderer_disconnected",
+        "gpu_name": None,
+        "gpu_memory_total_bytes": None,
+        "gpu_memory_used_bytes": None,
+    }
+
+
 def event_decision(ev: EventInput) -> dict:
     action = None
     reason = "logged; no speech engine or model is connected"
@@ -244,6 +318,11 @@ def index():
 @app.get("/api/health")
 def health():
     return {"ok": True, "service": "local-control-plane", "at": now_iso()}
+
+
+@app.get("/api/metrics")
+def metrics():
+    return collect_metrics()
 
 
 @app.get("/api/status")
