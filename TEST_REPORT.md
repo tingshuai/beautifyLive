@@ -23,6 +23,8 @@
 - `node --check web/app.js`: passed.
 - Final HTTP smoke against the running service: health, HTML and CSS delivery passed; LLM state correctly reported `not_configured`; a dance gift mapped to `dance_a`; duplicate event ID was ignored without increasing the fan's interaction count; fan memory was retrieved and deleted; a lower-priority wave was rejected while the dance intent was active; stop control worked.
 - Settings HTTP smoke: dashboard exposed the settings panel, the operator profile and exact gift/action rules persisted, the custom rule triggered the configured `nod` action, and temporary test settings were restored afterward.
+- Cooldown HTTP smoke: the first simulated follow produced a welcome action, the same viewer's second follow used a distinct event ID and was suppressed by the cooldown; the test fan record was then deleted.
+- Privacy HTTP smoke: retention UI/API loaded with retention disabled by default; the purge endpoint correctly reported no deletion while disabled.
 - Resource panel HTTP sample on this run: CPU 0.0%, system memory 45.1% of 47.7 GiB; GPU renderer disconnected and VRAM unavailable, matching the machine/runtime state.
 - App is running at `http://127.0.0.1:8765` for local review.
 - TestClient emitted a Starlette deprecation warning about httpx transport, but all assertions passed.
