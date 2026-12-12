@@ -41,4 +41,4 @@
 - [ ] Provide an authorized YouTube API key and live chat ID; verify a real incoming chat/gift and API quota behavior
 - [ ] Add OAuth for private/member-only chats if required
 - [ ] Integrate other authorized platform sources after developer app review and event-scope approval
-- [ ] Complete an 8-hour isolated control-plane soak with labeled simulated events; a separate full-system soak still requires the live renderer
+- [ ] Complete an 8-hour isolated control-plane soak with labeled simulated events; running on loopback port 8766 with a separate database under `D:\CodexData\CodexDownloads\beautifyLive-stability-20261212` (15 minutes, 30 events, 0 failures so far). A separate full-system soak still requires the live renderer.
