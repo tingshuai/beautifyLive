@@ -26,6 +26,7 @@ The control panel currently drives a real local backend but its event buttons ar
 - **SpeechProvider**: interchangeable TTS boundary. Windows SAPI generates local preview WAVs. A server-side OpenAI Realtime WebSocket adapter can convert validated decision text into 24 kHz PCM WAV audio. Both are verified locally or with mocked protocol events; Realtime has not been live-tested without credentials. CosyVoice.cpp is documented as a candidate but measured too slow on this CPU.
 - **AvatarRenderer**: consumes the original static character source, speech audio and action state; LiveTalking is the first integration candidate. No renderer is installed or connected yet.
 - **StreamOutput**: browser preview/WebRTC or OBS-compatible output, independently replaceable.
+- **OBS status**: an optional read-only OBS WebSocket v5 adapter reports connection, version, current scene and stream/record state. It does not start an external stream or claim that the avatar feed is connected.
 - **Operator controls**: pause, resume, stop, emergency stop remain available regardless of AI state.
 
 Model output is data, never executable instructions. The browser cannot submit arbitrary commands. A failed, incomplete, refused or invalid response fails closed without speech or action. Gift mappings run without a model call. API token counts and request IDs are stored locally; money cost is not estimated because model prices can change.

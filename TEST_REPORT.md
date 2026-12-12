@@ -37,10 +37,10 @@
 ## Acceptance gaps
 
 - The dashboard displays the original static avatar and a real offline lip-sync sample. No live renderer or dance/body animation is connected, and the Chinese audio-video alignment is not objectively validated.
-- OBS Studio 33.0.3 portable was downloaded and unpacked under `D:\CodexData\CodexDownloads`. A hidden first launch did not bring up its local WebSocket server; connection to the configured local endpoint was refused. OBS recording/output is not validated or connected.
+- OBS Studio 33.0.3 portable was unpacked under `D:\CodexData\CodexDownloads`. Its built-in WebSocket server authenticated successfully with a locally generated password; a real `/api/obs/status` request reported OBS 33.0.3, WebSocket 5.7.6, streaming false and recording false. OBS loaded the offline sample and AI disclosure text into its scene, but recording remained inactive after `StartRecord` returned success; `GetRecordStatus` stayed false. The new status adapter is read-only, and OBS output is not accepted or connected to the live control path.
 - No OpenAI API key/model is configured, so live structured decisions, Realtime speech generation and automatic AI replies remain unverified. Windows SAPI voice preview and WAV serving are tested, but that voice is only a local fallback baseline. Adapter tests use mocked responses and do not incur API charges.
 - The machine lacks an NVIDIA CUDA GPU; real-time photorealistic lip-sync has not been run.
-- OBS is not installed/connected, and no platform event adapter is configured.
+- No persistent OBS renderer feed/recording is connected in the current runtime, and no platform event adapter is configured.
 
 ## Known unverified targets
 

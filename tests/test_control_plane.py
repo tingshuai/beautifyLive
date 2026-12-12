@@ -2,6 +2,7 @@ import tempfile
 import unittest
 import os
 import base64
+import hashlib
 import json
 import sys
 import types
@@ -212,6 +213,51 @@ class ControlPlaneTests(unittest.TestCase):
         page = self.client.get("/").text
         self.assertIn("静态角色源图 · 未动画", page)
         self.assertIn("离线口型测试片", page)
+
+    def test_obs_status_reports_unconfigured_without_credentials(self):
+        with patch.dict(os.environ, {"OBS_WEBSOCKET_URL": ""}):
+            response = self.client.get("/api/obs/status")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["state"], "not_configured")
+
+    def test_obs_websocket_status_authenticates_and_reports_output_state(self):
+        from app.obs import OBSWebSocketAdapter
+
+        class FakeWebSocket:
+            def __init__(self):
+                self.incoming = [json.dumps({"op": 0, "d": {"authentication": {"salt": "salt", "challenge": "challenge"}}}), json.dumps({"op": 2})]
+                self.sent = []
+
+            def recv(self, timeout=None):
+                return self.incoming.pop(0)
+
+            def send(self, raw):
+                message = json.loads(raw)
+                self.sent.append(message)
+                if message["op"] == 6:
+                    payloads = {
+                        "GetVersion": {"obsVersion": "33.0.3", "obsWebSocketVersion": "5.7.6"},
+                        "GetStreamStatus": {"outputActive": False},
+                        "GetRecordStatus": {"outputActive": True},
+                        "GetCurrentProgramScene": {"currentProgramSceneName": "scene"},
+                    }
+                    self.incoming.append(json.dumps({"op": 7, "d": {"requestId": message["d"]["requestId"], "requestStatus": {"result": True}, "responseData": payloads[message["d"]["requestType"]]}}))
+
+            def close(self):
+                pass
+
+        fake_ws = FakeWebSocket()
+        fake_websockets = types.ModuleType("websockets")
+        fake_sync = types.ModuleType("websockets.sync")
+        fake_client = types.ModuleType("websockets.sync.client")
+        fake_client.connect = lambda *_args, **_kwargs: fake_ws
+        with patch.dict(sys.modules, {"websockets": fake_websockets, "websockets.sync": fake_sync, "websockets.sync.client": fake_client}):
+            status = OBSWebSocketAdapter("ws://127.0.0.1:4455", "password").status()
+        identify = fake_ws.sent[0]["d"]
+        secret = base64.b64encode(hashlib.sha256(b"passwordsalt").digest()).decode()
+        expected_auth = base64.b64encode(hashlib.sha256((secret + "challenge").encode()).digest()).decode()
+        self.assertEqual(identify["authentication"], expected_auth)
+        self.assertEqual(status, {"state": "connected", "obs_version": "33.0.3", "websocket_version": "5.7.6", "streaming": False, "recording": True, "current_scene": "scene"})
 
     def test_retention_is_opt_in_and_purges_expired_memory(self):
         old = "2000-01-01T00:00:00+00:00"

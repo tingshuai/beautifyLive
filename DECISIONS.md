@@ -72,3 +72,13 @@ References:
 - Created and added `assets/avatars/original_host.png`, an original fictional adult character portrait generated with ImageGen. No real person or reference photograph was used.
 - Installed and evaluated the Apache-2.0 [Ampixa talkinghead code and model](https://github.com/Ampixa/talkinghead) in an isolated environment under `D:\CodexData\CodexDownloads\beautifyLive-avatar-eval`. Its project reports English and Nepali evaluation, 25 FPS on Apple Silicon and a 4 GB RTX 3050 Ti via TensorRT, and 113–123 ms/frame on DirectML on that RTX card. The AMD 780M is unqualified by its published checks. On this host, a real Chinese SAPI WAV and the original portrait produced a 1086×1448, 25 FPS, 3.88-second offline MP4 in 383.67 seconds on CPU (365.93 sec render loop, 3,769.9 ms/frame). Visual spot checks showed mouth-shape variation and identity continuity, but no Chinese lip-sync score has been run. It is not selected for live rendering; it also does not generate body actions. The actual output is retained as `assets/avatars/offline_lipsync_sample.mp4` and clearly labeled as offline in the dashboard.
 - Provenance, measurements and limits are documented in `assets/avatars/README.md` and `TEST_REPORT.md`. Keep this candidate available for offline render experiments; live acceptance still requires Chinese synchronization validation, qualified acceleration and compatible body/dance footage.
+
+## 2026-12-12 — OBS connection monitoring
+
+- Use OBS Studio's built-in WebSocket v5 interface for local integration; the official guide says it ships with OBS 28 and later and recommends password protection. The controller reads connection/version/current scene and recording/stream state only. It does not start a public stream.
+- A local portable OBS 33.0.3 / WebSocket 5.7.6 instance authenticated successfully, and the application status endpoint returned the real OBS version and inactive output states. The offline avatar clip and a visible AI disclosure were added to a local OBS scene. OBS `StartRecord` returned a success response, but the authoritative `GetRecordStatus` stayed inactive, so output capture failed acceptance. Keep the OBS scene/output milestone open until an actual recording works.
+- Store the WebSocket URL/password in ignored local `.env`; never place the password in browser code or logs.
+
+References:
+- [OBS Remote Control Guide](https://obsproject.com/kb/remote-control-guide)
+- [OBS Studio downloads](https://obsproject.com/download/)

@@ -362,6 +362,19 @@ def metrics():
     return collect_metrics()
 
 
+@app.get("/api/obs/status")
+def obs_status():
+    url = os.getenv("OBS_WEBSOCKET_URL", "").strip()
+    if not url:
+        return {"state": "not_configured", "streaming": False, "recording": False}
+    from .obs import OBSUnavailable, OBSWebSocketAdapter
+
+    try:
+        return OBSWebSocketAdapter(url, os.getenv("OBS_WEBSOCKET_PASSWORD", "")).status()
+    except OBSUnavailable:
+        return {"state": "unreachable", "streaming": False, "recording": False}
+
+
 @app.get("/api/status")
 def get_status():
     expire_action()
@@ -656,4 +669,4 @@ def control(command: str):
 
 @app.get("/api/config")
 def get_config():
-    return {"host": os.getenv("HOST", "127.0.0.1"), "port": int(os.getenv("PORT", "8765")), "openai_configured": bool(os.getenv("OPENAI_API_KEY")), "renderer_url_configured": bool(os.getenv("AVATAR_RENDERER_URL")), "stream_output_configured": bool(os.getenv("STREAM_OUTPUT_URL"))}
+    return {"host": os.getenv("HOST", "127.0.0.1"), "port": int(os.getenv("PORT", "8765")), "openai_configured": bool(os.getenv("OPENAI_API_KEY")), "renderer_url_configured": bool(os.getenv("AVATAR_RENDERER_URL")), "stream_output_configured": bool(os.getenv("STREAM_OUTPUT_URL")), "obs_websocket_configured": bool(os.getenv("OBS_WEBSOCKET_URL"))}
