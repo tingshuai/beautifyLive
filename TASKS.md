@@ -26,7 +26,7 @@
 - [x] Add an explicit operator voice-preview route to the OBS audio queue and verify a real Windows SAPI preview becomes non-silent OBS recording audio
 - [x] Record the offline avatar sample in OBS with an AI disclosure overlay; probe the finalized 1080×1920, 25 fps H.264/AAC output
 - [x] Evaluate the Mynah full-stack avatar candidate: Windows Go tests and core build pass; worker/admin runtime remains unverified without GPU and PostgreSQL
-- [ ] Generate or obtain consistent talking/dance footage and benchmark it with a real renderer
+- [ ] Generate or obtain consistent talking/dance footage and benchmark it with a real renderer (downloaded and GLB-validated a CC0 full-body motion sample for renderer prototyping; it is stylized and does not match the portrait, so realistic identity-consistent footage remains outstanding)
 - [x] Add a real Windows Chinese SAPI WAV preview and voice selection in the control panel
 - [x] Add an OpenAI Realtime audio-generation adapter using the current streaming WebSocket workflow and validate it with mocked events
 - [x] Benchmark an open-source Chinese TTS model on the available CPU; record why it is not selected for live speech
@@ -41,4 +41,4 @@
 - [ ] Provide an authorized YouTube API key and live chat ID; verify a real incoming chat/gift and API quota behavior
 - [ ] Add OAuth for private/member-only chats if required
 - [ ] Integrate other authorized platform sources after developer app review and event-scope approval
-- [ ] Complete an 8-hour isolated control-plane soak with labeled simulated events; running on loopback port 8766 with a separate database under `D:\CodexData\CodexDownloads\beautifyLive-stability-20261212` (4 hours 6 minutes, 493 events, 0 failures, 54.6 MiB maximum process working set so far; median event API latency 31.84 ms, p95 62.72 ms, max 656.28 ms). A separate full-system soak still requires the live renderer.
+- [x] Complete an 8-hour isolated control-plane soak with labeled simulated events; on loopback port 8766 with a separate database under `D:\CodexData\CodexDownloads\beautifyLive-stability-20261212` (8 hours, 960 events, 0 failures, event latency p95 56.1 ms / max 656.3 ms, process RSS max 55.4 MiB). The soak server stopped and port 8766 closed at completion. A separate full-system soak still requires the live renderer.

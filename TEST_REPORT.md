@@ -47,6 +47,12 @@
 
 - Platform access research: reviewed official YouTube Live Chat API scopes, Douyin and Kuaishou approval-gated mini-play routes, and current public TikTok/Xiaohongshu developer docs. No third-party scraping connector is authorized. The findings and disclosure rules are in `PLATFORM_ACCESS.md`; actual adapters remain gated on approved app/account scopes.
 
+## Follow-up verification — 2026-12-13
+
+- Completed the isolated control-plane soak from 2026-12-12 11:35:59 UTC to 2026-12-12 19:35:57 UTC. The runner recorded 8.0 hours, 960 clearly simulated chat/gift events, 960 health/status/metrics samples, and zero failed requests or health samples. Event API latency was p95 56.11 ms and max 656.28 ms. Process working set ranged from 52.3 MiB to 55.4 MiB. CPU samples had median 4.2%, p95 19.3%, and 13 of 960 samples at or above 80%, with a 100% maximum. Host-wide memory was unavailable in this Windows sample. The isolated server received `/api/control/stop`, exited, and no listener remained on port 8766. This validates the control plane under this synthetic workload only; no renderer, LLM, OBS output, or real platform event source participated.
+- Downloaded the source page's “All 12 (GLB)” motion asset from [EvonX Free 3D Animations](https://evonx.ai/tools/free-animations), which labels the clips CC0 1.0, commercial use allowed, no attribution required, and says they were produced with procedural curves rather than copied/captured human motion. Saved the 661,392-byte GLB in `assets/actions/evonx/`. Validation confirmed glTF v2, one mesh, one skin and 12 clips including Idle, Wave and Dance. SHA-256: `73A0B8E3FEA2E246DF0EF2E89A522E4F8576F7D9F145DE8A332B0988084B5F6A`. The asset is a stylized mannequin and the two-second Dance loop is not identity-matched footage; it does not satisfy the photorealistic renderer or two distinct dance-video acceptance criteria.
+- Added an automated GLB integrity test. `python -m unittest discover -s tests -v` passed 30 tests on Windows. The same WSL2 run passed 29 tests and skipped only the Windows SAPI test.
+
 ## Acceptance gaps
 
 - The dashboard displays the original static avatar and a real offline lip-sync sample. No live renderer or dance/body animation is connected, and the Chinese audio-video alignment is not objectively validated.

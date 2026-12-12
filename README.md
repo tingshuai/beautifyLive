@@ -2,7 +2,7 @@
 
 An operator-controlled, modular foundation for an AI virtual livestream host. This repository currently provides a real local control API, event simulator, allowlisted priority action scheduler, event logs, SQLite audience memory and an OpenAI structured-decision adapter. It includes an original static adult avatar source portrait but does not animate it or stream to OBS/platforms. It can generate and serve a local Windows Chinese SAPI WAV preview, and can synthesize configured AI decisions through that adapter.
 
-The operator UI identifies the host as AI generated. The original fictional adult portrait is generated for this project; an offline talking-head sample made from it with a local Chinese SAPI WAV is also available. All test events are marked simulated. The service listens on localhost only by default.
+The operator UI identifies the host as AI generated. The original fictional adult portrait is generated for this project; an offline talking-head sample made from it with a local Chinese SAPI WAV is also available. A CC0 rigged mannequin with 12 basic full-body animation clips is included under `assets/actions/evonx`; it is a motion/renderer prototype and does not match the portrait or meet the photorealistic avatar target. All test events are marked simulated. The service listens on localhost only by default.
 
 ## Requirements
 
