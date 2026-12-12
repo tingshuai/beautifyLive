@@ -1,4 +1,4 @@
-"""Read-only OBS WebSocket v5 status adapter."""
+"""OBS WebSocket v5 status and local recording controls."""
 from __future__ import annotations
 
 import base64
@@ -19,7 +19,7 @@ class OBSWebSocketAdapter:
         self.password = password
         self.timeout = timeout
 
-    def status(self) -> dict[str, Any]:
+    def _requests(self, request_types: tuple[str, ...]) -> list[dict[str, Any]]:
         try:
             from websockets.sync.client import connect
 
@@ -39,7 +39,8 @@ class OBSWebSocketAdapter:
                 if identified.get("op") != 2:
                     raise OBSUnavailable("OBS WebSocket authentication failed")
 
-                def request(request_type: str) -> dict[str, Any]:
+                results = []
+                for request_type in request_types:
                     request_id = secrets.token_hex(12)
                     ws.send(json.dumps({"op": 6, "d": {"requestType": request_type, "requestId": request_id}}))
                     while True:
@@ -49,22 +50,40 @@ class OBSWebSocketAdapter:
                         data = response["d"]
                         status = data.get("requestStatus", {})
                         if not status.get("result"):
-                            raise OBSUnavailable(f"OBS request {request_type} failed")
-                        return data.get("responseData", {})
-
-                version = request("GetVersion")
-                stream = request("GetStreamStatus")
-                recording = request("GetRecordStatus")
-                scene = request("GetCurrentProgramScene")
-                return {
-                    "state": "connected",
-                    "obs_version": version.get("obsVersion"),
-                    "websocket_version": version.get("obsWebSocketVersion"),
-                    "streaming": bool(stream.get("outputActive")),
-                    "recording": bool(recording.get("outputActive")),
-                    "current_scene": scene.get("currentProgramSceneName"),
-                }
+                            comment = status.get("comment", "request rejected")
+                            raise OBSUnavailable(f"OBS request {request_type} failed: {comment}")
+                        results.append(data.get("responseData", {}))
+                        break
+                return results
         except OBSUnavailable:
             raise
         except Exception:
             raise OBSUnavailable("OBS WebSocket is unreachable or returned an invalid response") from None
+
+    def status(self) -> dict[str, Any]:
+        version, stream, recording, scene = self._requests((
+            "GetVersion", "GetStreamStatus", "GetRecordStatus", "GetCurrentProgramScene",
+        ))
+        return {
+            "state": "connected",
+            "obs_version": version.get("obsVersion"),
+            "websocket_version": version.get("obsWebSocketVersion"),
+            "streaming": bool(stream.get("outputActive")),
+            "recording": bool(recording.get("outputActive")),
+            "recording_paused": bool(recording.get("outputPaused")),
+            "current_scene": scene.get("currentProgramSceneName"),
+        }
+
+    def control_recording(self, action: str) -> dict[str, Any]:
+        """Control local recording only; this adapter never starts or stops a public stream."""
+        request_types = {
+            "start": ("StartRecord",),
+            "pause": ("PauseRecord",),
+            "resume": ("ResumeRecord",),
+            "stop": ("StopRecord",),
+        }
+        if action not in request_types:
+            raise ValueError("unsupported recording action")
+        result, = self._requests(request_types[action])
+        status = self.status()
+        return {**status, "action": action, "output_path": result.get("outputPath")}

@@ -206,6 +206,10 @@ class SpeechPreviewInput(BaseModel):
         return value
 
 
+class OBSRecordingInput(BaseModel):
+    action: Literal["start", "pause", "resume", "stop"]
+
+
 def add_behavior(action: str, source: str, detail: str, priority: int | None = None, interruptible: bool | None = None, cooldown: tuple[str, str, int] | None = None) -> dict:
     requested_priority = ACTION_CATALOG[action]["priority"] if priority is None else max(0, min(5, priority))
     requested_interruptible = ACTION_CATALOG[action]["interruptible"] if interruptible is None else interruptible
@@ -373,6 +377,19 @@ def obs_status():
         return OBSWebSocketAdapter(url, os.getenv("OBS_WEBSOCKET_PASSWORD", "")).status()
     except OBSUnavailable:
         return {"state": "unreachable", "streaming": False, "recording": False}
+
+
+@app.post("/api/obs/recording")
+def obs_recording_control(payload: OBSRecordingInput):
+    url = os.getenv("OBS_WEBSOCKET_URL", "").strip()
+    if not url:
+        raise HTTPException(status_code=409, detail="OBS WebSocket is not configured")
+    from .obs import OBSUnavailable, OBSWebSocketAdapter
+
+    try:
+        return OBSWebSocketAdapter(url, os.getenv("OBS_WEBSOCKET_PASSWORD", "")).control_recording(payload.action)
+    except OBSUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.get("/api/status")

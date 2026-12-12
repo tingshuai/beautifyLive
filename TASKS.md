@@ -1,6 +1,7 @@
 # Task checklist
 
 - [x] Environment inventory
+- [x] Verify Windows and WSL2 Ubuntu 24.04 control-plane compatibility; record unavailable GPU/Docker/Go capabilities in WSL
 - [x] Open-source and license review
 - [x] Architecture and hardware decision
 - [x] Local API and dashboard vertical slice
@@ -14,11 +15,14 @@
 - [x] Ground configured chat decisions in stored fan memory and recent logged interactions
 - [x] Opt-in memory/event retention policy and daily expiry purge
 - [x] Runtime HTTP smoke verification
-- [x] Automated control-plane, Windows SAPI, mocked Realtime audio and OBS WebSocket adapter tests (16 passed)
+- [x] Automated control-plane, Windows SAPI, mocked Realtime audio and OBS WebSocket adapter tests (18 Windows tests passed; 17 passed and one platform-specific skip under WSL)
 - [x] Create an original fictional adult avatar portrait and document provenance
-- [x] Run a licensed talking-head renderer against the original avatar and local Chinese speech; keep the generated result explicitly labeled as offline and record its measured speed
-- [x] Add an authenticated, read-only OBS WebSocket status adapter and verify it against a local OBS 33.0.3 instance
+- [x] Run a licensed talking-head renderer on CPU and AMD DirectML against the original avatar and local Chinese speech; verify ONNX kernel placement, retain the improved offline sample, and record actual speed
+- [x] Add an authenticated OBS WebSocket status adapter and verify it against a local OBS 33.0.3 instance
+- [x] Add allowlisted local OBS recording controls and dashboard state/buttons; adapter command and API behavior are mock-tested
+- [ ] Verify recording-control endpoints against a connected local OBS instance
 - [x] Record the offline avatar sample in OBS with an AI disclosure overlay; probe the finalized 1080×1920, 25 fps H.264/AAC output
+- [x] Evaluate the Mynah full-stack avatar candidate: Windows Go tests and core build pass; worker/admin runtime remains unverified without GPU and PostgreSQL
 - [ ] Generate or obtain consistent talking/dance footage and benchmark it with a real renderer
 - [x] Add a real Windows Chinese SAPI WAV preview and voice selection in the control panel
 - [x] Add an OpenAI Realtime audio-generation adapter using the current streaming WebSocket workflow and validate it with mocked events
@@ -26,6 +30,9 @@
 - [ ] Connect a natural, low-latency Chinese TTS / avatar pipeline
 - [x] Implement the OpenAI Responses decision adapter and test schema validation with mocked responses
 - [ ] Supply OpenAI API credentials/model and verify a live decision call
-- [ ] Add operator controls for OBS recording and integrate a persistent live renderer feed
+- [x] Add operator controls for OBS recording
+- [ ] Integrate a persistent live renderer feed
+- [ ] Connect the local operator/event system to a qualified Mynah avatar worker and verify audio/video through the live renderer
+- [x] Research official platform event access, AI labeling and account/app approval boundaries in `PLATFORM_ACCESS.md`
 - [ ] Integrate authorized platform event sources
 - [ ] Run measured load and stability acceptance

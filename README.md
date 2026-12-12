@@ -21,13 +21,15 @@ uvicorn app.main:app --host 127.0.0.1 --port 8765
 
 Then open [http://127.0.0.1:8765](http://127.0.0.1:8765). The dashboard's chat/follow/gift buttons send clearly labeled simulated events. Use “紧急停止” to immediately disable event processing and stop the local session state.
 
+For development verification, install `requirements-dev.txt` and run `python -m unittest discover -s tests -v`. This includes the `httpx2` transport required by recent Starlette TestClient releases.
+
 ## Configuration
 
 Copy `.env.example` to `.env` and set `OPENAI_API_KEY` and `OPENAI_DECISION_MODEL` to enable structured decisions for simulated chat events. The server reads `.env`; never commit it. The adapter calls the Responses API, requests strict JSON Schema, validates it again locally, and stores only token counts and request metadata. Model-selected actions still pass the local action whitelist. A missing key, failed request, refusal or invalid response produces no speech or action.
 
-The local Windows SAPI preview works. An Ampixa talkinghead offline renderer produced a sample, but CPU rendering took 383.67 seconds for 3.88 seconds of video (3,769.9 ms/frame). It is not connected as a live renderer. The OpenAI Realtime speech adapter is wired but requires an API key and paid API access. The Responses decision adapter has only been verified with mocked API responses until credentials are supplied.
+The local Windows SAPI preview works. Ampixa talkinghead also produced an offline sample with its ONNX graphs on the AMD Radeon 780M through DirectML: 164.9 ms/frame, plus 18.16 seconds of audio-motion processing for a 3.88-second clip. This is faster than CPU but still below live throughput and is not connected as a live renderer. The OpenAI Realtime speech adapter is wired but requires an API key and paid API access. The Responses decision adapter has only been verified with mocked API responses until credentials are supplied.
 
-The dashboard has a read-only OBS WebSocket status check. To use it, enable the built-in OBS WebSocket server and set `OBS_WEBSOCKET_URL` plus `OBS_WEBSOCKET_PASSWORD` in the local `.env`. The dashboard reports the OBS version and whether OBS is streaming or recording; it does not start an external stream. OBS 33.0.3 authentication was verified, and an offline avatar clip with an AI disclosure overlay was successfully recorded and inspected at 1080×1920, 25 fps. This confirms OBS can record the pre-generated sample, not a live avatar renderer. OBS start/pause/stop controls are not yet connected.
+The dashboard checks OBS WebSocket status and provides local recording start/pause/resume/stop controls. To use them, enable OBS WebSocket and set `OBS_WEBSOCKET_URL` plus `OBS_WEBSOCKET_PASSWORD` in the ignored local `.env`, then restart the app. These controls only affect recordings; they do not start or stop a public stream. OBS 33.0.3 authentication and offline sample recording were previously verified, but the new recording-control API has only passed mocked tests because OBS is not currently configured in the running app.
 
 ## API
 
@@ -38,6 +40,7 @@ The dashboard has a read-only OBS WebSocket status check. To use it, enable the 
 - `POST /api/events`
 - `POST /api/actions`
 - `POST /api/control/{start|pause|resume|stop|emergency-stop}`
+- `GET /api/obs/status`, `POST /api/obs/recording` (`start|pause|resume|stop`)
 - `GET /api/fans/{user_id}`
 - `PUT /api/fans/{user_id}/memory`
 - `DELETE /api/fans/{user_id}`

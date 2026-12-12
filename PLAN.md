@@ -7,7 +7,9 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 ## Stage 0 — Research and environment
 
 - [x] Inspect operating system, CPU, memory, GPU, Python, Node and installed runtime packages.
+- [x] Detect WSL2 and verify the local control plane on Windows and Ubuntu 24.04.
 - [x] Compare LiveTalking, MuseTalk, LivePortrait, OBS Studio and OpenAI audio APIs.
+- [x] Reassess a newer full-stack option (Mynah); build its Windows core and run its Go test suite before selecting it as the next remote-GPU integration candidate.
 - [x] Record architecture, dependencies, hardware fit and acceptance criteria.
 - [x] Create project documentation and task list.
 
@@ -20,6 +22,7 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 - [x] Verify API and dashboard delivery with HTTP smoke checks and automated backend tests.
 - [x] Create an original AI-generated adult half-body avatar source portrait.
 - [x] Generate and visually inspect one offline mouth-animation sample using the same portrait and a real local Chinese WAV; label it as offline, not a live preview.
+- [x] Run Ampixa ONNX warp and decoder on AMD DirectML; verify GPU kernel placement and output fidelity against CPU. Offline throughput improved to 164.9 ms/frame but still misses live target.
 - [ ] Create or obtain authorized talking and dance motion footage for this same character.
 - [ ] Run a real lip-sync renderer on qualified hardware.
 - [x] Generate and serve a local Chinese WAV with Windows SAPI.
@@ -47,7 +50,8 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 
 - [x] Persist minimal audience interaction fields in SQLite.
 - [x] Allow an operator to update explicit interests/summary and delete a fan's memory plus associated events.
-- [ ] Add retention/forget controls and validate summaries with real interaction sessions.
+- [x] Add retention/forget controls.
+- [ ] Validate memory summaries with real interaction sessions.
 - [x] Persist same-viewer action cooldowns: repeat welcomes wait 180 seconds; repeated gift actions wait 5 seconds; model-selected chat actions wait 8 seconds.
 - [x] Add opt-in retention settings and daily purge of expired event/fan records; keep per-fan forget available.
 - [ ] Run a continuous simulation to validate memory summaries and quiet-room behavior.
@@ -59,11 +63,12 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 - [x] Display sampled CPU and system memory metrics, and report GPU/VRAM as unavailable when no renderer reports them.
 - [ ] Add renderer preview, host resource metrics and cost reporting.
 - [x] Verify authenticated OBS WebSocket status and record the offline avatar clip with an AI disclosure overlay.
-- [ ] Add dashboard controls for OBS recording and connect a persistent live renderer feed.
+- [x] Add dashboard start/pause/resume/stop controls for OBS local recordings; mocked API tests pass.
+- [ ] Verify recording controls against an authenticated local OBS instance and connect a persistent live renderer feed.
 
 ## Stage 6 — Platform adapters
 
-- [ ] Research official and authorized event APIs for each requested platform.
+- [x] Research official and authorized event APIs for each requested platform; record scopes, AI disclosure and approval limits in `PLATFORM_ACCESS.md`.
 - [ ] Implement adapters only where terms and access allow; preserve simulator/operator controls otherwise.
 
 ## Stage 7 — Stability
