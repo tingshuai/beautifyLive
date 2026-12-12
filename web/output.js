@@ -1,6 +1,7 @@
 const statusNode = document.getElementById('status');
 const player = document.getElementById('player');
 let cursor = 0;
+let previewCursor = 0;
 let pending = [];
 let polling = false;
 let playing = false;
@@ -16,9 +17,13 @@ async function poll() {
   if (polling) return;
   polling = true;
   try {
-    const data = await getJson(`/api/output/audio?after_id=${cursor}`);
+    const [data, previews] = await Promise.all([
+      getJson(`/api/output/audio?after_id=${cursor}`),
+      getJson(`/api/output/previews?after_id=${previewCursor}`),
+    ]);
     cursor = Math.max(cursor, data.next_after_id);
-    if (!data.accepting) {
+    previewCursor = Math.max(previewCursor, previews.next_after_id);
+    if (!data.accepting || !previews.accepting) {
       pending = [];
       player.pause();
       player.removeAttribute('src');
@@ -27,7 +32,7 @@ async function poll() {
       finishCurrentPlayback = null;
       playing = false;
     }
-    pending.push(...data.items);
+    pending.push(...data.items, ...previews.items);
     statusNode.textContent = data.accepting ? (playing ? '正在播放新生成的语音' : pending.length ? '语音已排队，准备播放' : '等待新生成的语音…') : '会话未运行或已暂停，语音输出已静音';
     playNext();
   } catch (error) {
@@ -67,6 +72,7 @@ async function initialize() {
   try {
     const data = await getJson('/api/output/cursor');
     cursor = data.after_id;
+    previewCursor = data.preview_after_id || 0;
     await poll();
     setInterval(poll, 500);
   } catch (error) {

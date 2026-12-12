@@ -23,6 +23,8 @@ class ControlPlaneTests(unittest.TestCase):
         self.original_db_path = main.DB_PATH
         main.DB_PATH = Path(self.tempdir.name) / "test.sqlite3"
         main.init_db()
+        main.output_preview_queue.clear()
+        main.output_preview_latest_id = 0
         main.state.update(running=False, paused=False, emergency_stopped=False, current_action="idle", current_action_priority=0, current_action_interruptible=True, action_until=None, last_event_at=None, viewer_count=None)
         self.client = TestClient(main.app)
 
@@ -229,6 +231,29 @@ class ControlPlaneTests(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn("OBS 音频浏览器源", page.text)
         self.assertIn("不包含数字人视频", page.text)
+
+    def test_operator_voice_preview_reaches_audio_queue_without_creating_viewer_event(self):
+        audio_dir = Path(self.tempdir.name) / "audio"
+        audio_dir.mkdir()
+        filename = "a" * 32 + ".wav"
+        (audio_dir / filename).write_bytes(b"RIFF-test-preview")
+        with patch("app.speech.AUDIO_DIR", audio_dir):
+            inactive = self.client.post("/api/output/preview", json={"filename": filename})
+            self.assertEqual(inactive.status_code, 409)
+            self.client.post("/api/control/start").raise_for_status()
+            queued = self.client.post("/api/output/preview", json={"filename": filename})
+            self.assertEqual(queued.status_code, 200)
+            self.assertTrue(queued.json()["queued"])
+            self.assertEqual(self.client.get("/api/output/previews?after_id=0").json()["items"], [
+                {"id": 1, "audio_url": f"/api/audio/{filename}", "preview": True}
+            ])
+            cursor = self.client.get("/api/output/cursor").json()
+            self.assertEqual(cursor["preview_after_id"], 1)
+            self.assertEqual(self.client.get("/api/status").json()["events_recorded"], 0)
+            self.client.post("/api/control/pause").raise_for_status()
+            muted = self.client.get("/api/output/previews?after_id=0").json()
+            self.assertFalse(muted["accepting"])
+            self.assertEqual(muted["items"], [])
 
     def test_obs_status_reports_unconfigured_without_credentials(self):
         with patch.dict(os.environ, {"OBS_WEBSOCKET_URL": ""}):

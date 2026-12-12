@@ -23,6 +23,7 @@
 - [x] Add an OBS browser-source audio output page with event cursor, no replay, simulated-event filtering and session-pause muting
 - [x] Add opt-in autonomous host topics after a configurable quiet period, with speech gates, repeat cooldowns and stale-decision suppression
 - [x] Verify recording-control start/pause/resume/stop endpoints against connected local OBS Studio 31.0.1; polling handles OBS output state transitions that complete asynchronously
+- [x] Add an explicit operator voice-preview route to the OBS audio queue and verify a real Windows SAPI preview becomes non-silent OBS recording audio
 - [x] Record the offline avatar sample in OBS with an AI disclosure overlay; probe the finalized 1080×1920, 25 fps H.264/AAC output
 - [x] Evaluate the Mynah full-stack avatar candidate: Windows Go tests and core build pass; worker/admin runtime remains unverified without GPU and PostgreSQL
 - [ ] Generate or obtain consistent talking/dance footage and benchmark it with a real renderer
@@ -40,4 +41,4 @@
 - [ ] Provide an authorized YouTube API key and live chat ID; verify a real incoming chat/gift and API quota behavior
 - [ ] Add OAuth for private/member-only chats if required
 - [ ] Integrate other authorized platform sources after developer app review and event-scope approval
-- [ ] Run measured load and stability acceptance
+- [ ] Complete an 8-hour isolated control-plane soak with labeled simulated events; a separate full-system soak still requires the live renderer

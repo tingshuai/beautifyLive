@@ -11,7 +11,7 @@ import uuid
 from contextlib import asynccontextmanager, closing
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -76,6 +76,8 @@ state = {"running": False, "paused": False, "emergency_stopped": False, "current
 state_lock = threading.RLock()
 youtube_poller = None
 autonomous_topic_busy = threading.Lock()
+output_preview_queue: list[dict[str, Any]] = []
+output_preview_latest_id = 0
 
 
 def connect_db() -> sqlite3.Connection:
@@ -226,6 +228,10 @@ class SpeechPreviewInput(BaseModel):
         if not value:
             raise ValueError("Speech text cannot be blank")
         return value
+
+
+class OutputPreviewInput(BaseModel):
+    filename: str = Field(pattern=r"^[0-9a-f]{32}\.wav$")
 
 
 class OBSRecordingInput(BaseModel):
@@ -561,11 +567,44 @@ def output_audio(after_id: int = 0, limit: int = 50, include_simulated: bool = F
     return {"accepting": True, "next_after_id": rows[-1]["id"] if rows else after_id, "items": items}
 
 
+@app.post("/api/output/preview")
+def queue_speech_preview(request: OutputPreviewInput):
+    """Queue a clearly identified local voice preview without fabricating a viewer event."""
+    from .speech import AUDIO_DIR
+
+    if not (AUDIO_DIR / request.filename).is_file():
+        raise HTTPException(404, "Audio preview not found")
+    with state_lock:
+        if not state["running"] or state["paused"] or state["emergency_stopped"]:
+            raise HTTPException(409, "Start an active local session before sending a voice preview to OBS")
+        global output_preview_latest_id
+        output_preview_latest_id += 1
+        item = {"id": output_preview_latest_id, "audio_url": f"/api/audio/{request.filename}", "preview": True}
+        output_preview_queue.append(item)
+        del output_preview_queue[:-50]
+        return {"queued": True, "preview_id": item["id"], "audio_url": item["audio_url"]}
+
+
+@app.get("/api/output/previews")
+def output_previews(after_id: int = 0, limit: int = 50):
+    after_id = max(0, after_id)
+    limit = max(1, min(limit, 100))
+    with state_lock:
+        accepting = state["running"] and not state["paused"] and not state["emergency_stopped"]
+        latest = output_preview_latest_id
+        if not accepting:
+            return {"accepting": False, "next_after_id": latest, "items": []}
+        items = [item.copy() for item in output_preview_queue if item["id"] > after_id][:limit]
+    return {"accepting": True, "next_after_id": items[-1]["id"] if items else after_id, "items": items}
+
+
 @app.get("/api/output/cursor")
 def output_audio_cursor():
     with closing(connect_db()) as db:
         latest = db.execute("SELECT COALESCE(MAX(id), 0) AS latest FROM event_log").fetchone()["latest"]
-    return {"after_id": latest}
+    with state_lock:
+        preview_latest = output_preview_latest_id
+    return {"after_id": latest, "preview_after_id": preview_latest}
 
 
 def read_privacy_settings() -> dict:
