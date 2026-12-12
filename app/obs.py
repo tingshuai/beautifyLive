@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import secrets
+import time
 from contextlib import closing
 from typing import Any
 
@@ -85,5 +86,22 @@ class OBSWebSocketAdapter:
         if action not in request_types:
             raise ValueError("unsupported recording action")
         result, = self._requests(request_types[action])
+        expected_active, expected_paused = {
+            "start": (True, False),
+            "pause": (True, True),
+            "resume": (True, False),
+            "stop": (False, False),
+        }[action]
+        deadline = time.monotonic() + max(5.0, self.timeout)
+        while True:
+            record, = self._requests(("GetRecordStatus",))
+            active = bool(record.get("outputActive"))
+            paused = bool(record.get("outputPaused"))
+            if active == expected_active and (not active or paused == expected_paused):
+                break
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise OBSUnavailable("OBS recording state did not reach the requested state")
+            time.sleep(min(0.1, remaining))
         status = self.status()
         return {**status, "action": action, "output_path": result.get("outputPath")}

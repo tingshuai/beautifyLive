@@ -327,10 +327,26 @@ class ControlPlaneTests(unittest.TestCase):
         fake_client.connect = lambda *_args, **_kwargs: FakeWebSocket()
         with patch.dict(sys.modules, {"websockets": fake_websockets, "websockets.sync": fake_sync, "websockets.sync.client": fake_client}):
             result = OBSWebSocketAdapter("ws://127.0.0.1:4455").control_recording("start")
-        self.assertEqual(requests, ["StartRecord", "GetVersion", "GetStreamStatus", "GetRecordStatus", "GetCurrentProgramScene"])
+        self.assertEqual(requests, ["StartRecord", "GetRecordStatus", "GetVersion", "GetStreamStatus", "GetRecordStatus", "GetCurrentProgramScene"])
         self.assertEqual(result["action"], "start")
         self.assertTrue(result["recording"])
         self.assertFalse(result["streaming"])
+
+    def test_obs_recording_control_waits_for_delayed_state_transition(self):
+        from app.obs import OBSWebSocketAdapter
+
+        adapter = OBSWebSocketAdapter("ws://127.0.0.1:4455", timeout=0.01)
+        status_reads = iter([
+            ({"outputActive": False, "outputPaused": False},),
+            ({"outputActive": True, "outputPaused": False},),
+        ])
+        with patch.object(adapter, "_requests", side_effect=[({},), *status_reads]), patch.object(
+            adapter, "status", return_value={"state": "connected", "recording": True, "recording_paused": False, "streaming": False}
+        ) as status, patch("app.obs.time.sleep"):
+            result = adapter.control_recording("start")
+        self.assertTrue(result["recording"])
+        self.assertEqual(result["action"], "start")
+        status.assert_called_once_with()
 
     def test_youtube_adapter_normalizes_supported_public_chat_events(self):
         from app.platforms.youtube import normalize_message

@@ -8,7 +8,7 @@ The operator UI identifies the host as AI generated. The original fictional adul
 
 - Windows 11 or Linux
 - Python 3.12+
-- Existing packages: FastAPI, Uvicorn and Pydantic (see `requirements.txt`)
+- Python packages: FastAPI, Uvicorn, Pydantic and `websockets` for OBS control (see `requirements.txt`)
 
 ## Run locally
 
@@ -16,7 +16,7 @@ The operator UI identifies the host as AI generated. The original fictional adul
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-uvicorn app.main:app --host 127.0.0.1 --port 8765
+uvicorn app.main:app --host 127.0.0.1 --port 8765 --env-file .env
 ```
 
 Then open [http://127.0.0.1:8765](http://127.0.0.1:8765). The dashboard's chat/follow/gift buttons send clearly labeled simulated events. Use “紧急停止” to immediately disable event processing and stop the local session state.
@@ -25,11 +25,11 @@ For development verification, install `requirements-dev.txt` and run `python -m 
 
 ## Configuration
 
-Copy `.env.example` to `.env` and set `OPENAI_API_KEY` and `OPENAI_DECISION_MODEL` to enable structured decisions for simulated chat events. The server reads `.env`; never commit it. The adapter calls the Responses API, requests strict JSON Schema, validates it again locally, and stores only token counts and request metadata. Model-selected actions still pass the local action whitelist. A missing key, failed request, refusal or invalid response produces no speech or action.
+Copy `.env.example` to `.env` before launching with `--env-file .env`. Set `OPENAI_API_KEY` and `OPENAI_DECISION_MODEL` to enable structured decisions for simulated chat events. The local `.env` is ignored by Git; never commit it. The adapter calls the Responses API, requests strict JSON Schema, validates it again locally, and stores only token counts and request metadata. Model-selected actions still pass the local action whitelist. A missing key, failed request, refusal or invalid response produces no speech or action.
 
 The local Windows SAPI preview works. Ampixa talkinghead also produced an offline sample with its ONNX graphs on the AMD Radeon 780M through DirectML: 164.9 ms/frame, plus 18.16 seconds of audio-motion processing for a 3.88-second clip. This is faster than CPU but still below live throughput and is not connected as a live renderer. The OpenAI Realtime speech adapter is wired but requires an API key and paid API access. The Responses decision adapter has only been verified with mocked API responses until credentials are supplied.
 
-The dashboard checks OBS WebSocket status and provides local recording start/pause/resume/stop controls. To use them, enable OBS WebSocket and set `OBS_WEBSOCKET_URL` plus `OBS_WEBSOCKET_PASSWORD` in the ignored local `.env`, then restart the app. These controls only affect recordings; they do not start or stop a public stream. OBS 33.0.3 authentication and offline sample recording were previously verified, but the new recording-control API has only passed mocked tests because OBS is not currently configured in the running app.
+The dashboard checks OBS WebSocket status and provides local recording start/pause/resume/stop controls. To use them, enable authenticated OBS WebSocket on the local machine, set `OBS_WEBSOCKET_URL` plus `OBS_WEBSOCKET_PASSWORD` in the ignored local `.env`, and launch with `uvicorn app.main:app --host 127.0.0.1 --port 8765 --env-file .env`. Recording transitions are polled until OBS confirms the requested state. These controls affect local recordings only; they do not start or stop a public stream. A live integration smoke has authenticated against OBS Studio 31.0.1 and exercised start/pause/resume/stop with streaming off. The temporary smoke recording was removed. The renderer feed itself remains unconnected.
 
 For an audio-only OBS source, add a Browser Source pointed at `http://127.0.0.1:8765/output`. It reads only new generated WAVs from non-simulated events, starts at the current event cursor, and mutes/clears its queue when the local session is paused or stopped. It contains no avatar video; the renderer is still unconnected.
 

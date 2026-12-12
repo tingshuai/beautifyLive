@@ -22,7 +22,7 @@
 - [x] Add allowlisted local OBS recording controls and dashboard state/buttons; adapter command and API behavior are mock-tested
 - [x] Add an OBS browser-source audio output page with event cursor, no replay, simulated-event filtering and session-pause muting
 - [x] Add opt-in autonomous host topics after a configurable quiet period, with speech gates, repeat cooldowns and stale-decision suppression
-- [ ] Verify recording-control endpoints against a connected local OBS instance
+- [x] Verify recording-control start/pause/resume/stop endpoints against connected local OBS Studio 31.0.1; polling handles OBS output state transitions that complete asynchronously
 - [x] Record the offline avatar sample in OBS with an AI disclosure overlay; probe the finalized 1080×1920, 25 fps H.264/AAC output
 - [x] Evaluate the Mynah full-stack avatar candidate: Windows Go tests and core build pass; worker/admin runtime remains unverified without GPU and PostgreSQL
 - [ ] Generate or obtain consistent talking/dance footage and benchmark it with a real renderer
