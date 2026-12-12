@@ -60,6 +60,7 @@ ACTION_CATALOG = {
 
 state = {"running": False, "paused": False, "emergency_stopped": False, "current_action": "idle", "current_action_priority": 0, "current_action_interruptible": True, "action_until": None, "last_event_at": None, "viewer_count": None, "renderer": "disconnected", "speech": "disconnected", "stream": "disconnected"}
 state_lock = threading.RLock()
+youtube_poller = None
 
 
 def connect_db() -> sqlite3.Connection:
@@ -392,6 +393,52 @@ def obs_recording_control(payload: OBSRecordingInput):
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
+@app.get("/api/platforms/youtube/status")
+def youtube_status():
+    configured = bool(os.getenv("YOUTUBE_API_KEY", "").strip() and os.getenv("YOUTUBE_LIVE_CHAT_ID", "").strip())
+    if youtube_poller is None:
+        return {"configured": configured, "state": "stopped" if configured else "not_configured", "active": False, "error": None}
+    return {"configured": configured, **youtube_poller.status()}
+
+
+@app.post("/api/platforms/youtube/start")
+async def youtube_start():
+    global youtube_poller
+    api_key = os.getenv("YOUTUBE_API_KEY", "").strip()
+    live_chat_id = os.getenv("YOUTUBE_LIVE_CHAT_ID", "").strip()
+    if not api_key or not live_chat_id:
+        raise HTTPException(409, "YOUTUBE_API_KEY and YOUTUBE_LIVE_CHAT_ID must be configured in the server environment")
+    with state_lock:
+        if not state["running"] or state["paused"] or state["emergency_stopped"]:
+            raise HTTPException(409, "Start an active local session before connecting YouTube Live Chat")
+    from .platforms.youtube import YouTubeAPIError, YouTubeLiveChatClient, YouTubeLiveChatPoller
+
+    if youtube_poller and youtube_poller.status()["active"]:
+        return {"configured": True, **youtube_poller.status()}
+    poller = YouTubeLiveChatPoller(YouTubeLiveChatClient(api_key, live_chat_id))
+
+    def should_continue() -> bool:
+        with state_lock:
+            return state["running"] and not state["paused"] and not state["emergency_stopped"]
+
+    async def on_message(message: dict) -> None:
+        await _ingest_event(EventInput(**message, simulated=False), registered_adapter=True)
+
+    try:
+        result = await poller.start(on_message, should_continue)
+    except YouTubeAPIError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    youtube_poller = poller
+    return {"configured": True, **result}
+
+
+@app.post("/api/platforms/youtube/stop")
+async def youtube_stop():
+    if youtube_poller is None:
+        return {"configured": bool(os.getenv("YOUTUBE_API_KEY", "").strip() and os.getenv("YOUTUBE_LIVE_CHAT_ID", "").strip()), "state": "stopped", "active": False, "error": None}
+    return {"configured": True, **await youtube_poller.stop()}
+
+
 @app.get("/api/status")
 def get_status():
     expire_action()
@@ -571,10 +618,14 @@ def forget_fan(user_id: str):
 
 @app.post("/api/events")
 async def ingest_event(ev: EventInput):
+    return await _ingest_event(ev, registered_adapter=False)
+
+
+async def _ingest_event(ev: EventInput, registered_adapter: bool) -> dict:
     with state_lock:
         if not state["running"] or state["paused"] or state["emergency_stopped"]:
             raise HTTPException(409, "The session is not accepting events")
-    if not ev.simulated:
+    if not ev.simulated and not registered_adapter:
         # Live platform sources must be registered adapters; clients cannot impersonate them.
         raise HTTPException(403, "Live events can only come from a registered platform adapter")
     if ev.kind != "viewer_count" and not ev.user_id:
@@ -591,7 +642,7 @@ async def ingest_event(ev: EventInput):
             return {"accepted": True, "duplicate": True, "simulated": ev.simulated, "decision": prior_decision, "speech_generated": bool(prior_decision.get("audio_url")), "original_at": existing["created_at"]}
     created = now_iso()
     decision = event_decision(ev)
-    if ev.kind == "chat" and ev.simulated and os.getenv("OPENAI_API_KEY") and os.getenv("OPENAI_DECISION_MODEL"):
+    if ev.kind == "chat" and (ev.simulated or registered_adapter) and os.getenv("OPENAI_API_KEY") and os.getenv("OPENAI_DECISION_MODEL"):
         try:
             from .decision_engine import decide
             with closing(connect_db()) as db:
@@ -664,23 +715,29 @@ def trigger_action(req: ActionInput):
 
 
 @app.post("/api/control/{command}")
-def control(command: str):
+async def control(command: str):
+    disconnect_youtube = False
     with state_lock:
         if command == "start":
             state.update(running=True, paused=False, emergency_stopped=False)
         elif command == "pause":
             if not state["running"]: raise HTTPException(409, "Session is not running")
             state["paused"] = True
+            disconnect_youtube = True
         elif command == "resume":
             if not state["running"] or state["emergency_stopped"]: raise HTTPException(409, "Session cannot resume")
             state["paused"] = False
         elif command == "stop":
             state.update(running=False, paused=False, current_action="idle", current_action_priority=0, current_action_interruptible=True, action_until=None)
+            disconnect_youtube = True
         elif command == "emergency-stop":
             state.update(running=False, paused=False, emergency_stopped=True, current_action="idle", current_action_priority=0, current_action_interruptible=True, action_until=None)
             add_behavior("idle", "operator", "emergency stop")
+            disconnect_youtube = True
         else:
             raise HTTPException(404, "Unknown control command")
+    if disconnect_youtube and youtube_poller is not None:
+        await youtube_poller.stop()
     return get_status()
 
 

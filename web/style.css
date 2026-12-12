@@ -8,3 +8,5 @@
 .offline-sample{padding:14px 16px 16px;border-top:1px solid #292a31;display:grid;gap:10px}.offline-sample strong,.offline-sample span{display:block}.offline-sample strong{font-size:14px;color:#ddd6ec}.offline-sample span{font-size:13px;line-height:1.55;color:#92939e;margin-top:4px}.offline-sample video{display:block;width:100%;max-height:320px;background:#101114;border-radius:6px;object-fit:contain}
 
 .obs-recording-panel{margin-top:15px}.obs-recording-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:3px 16px 15px}.obs-recording-state{font-size:13px;color:#aaaab4;margin-right:auto}.obs-recording-controls button:disabled{opacity:.42;cursor:not-allowed}
+
+.youtube-panel{margin-top:15px}.youtube-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:3px 16px 9px}.youtube-state{font-size:13px;color:#aaaab4;margin-right:auto}.youtube-controls button:disabled{opacity:.42;cursor:not-allowed}.youtube-note{padding:0 16px 15px;color:#82838e;font-size:13px;line-height:1.6}

@@ -43,6 +43,11 @@
 - Reviewed SenseNova-Realita and Vidu S3 as newer video/avatar candidates. Their output goals are relevant to motion-rich avatars, but their published compute paths require multiple high-end NVIDIA GPUs. Both separate source-code licensing from model-weight licensing; SenseNova-Realita inherits MiniMax-H3 weight terms, while Vidu S3 weights use a dedicated community agreement. Keep them as research references rather than assuming their weights can be used or deployed locally.
 - Tested Ampixa's ONNX renderer on AMD DirectML rather than relying only on its RTX-specific automatic qualification gate. Installed `onnxruntime-directml==1.24.4` in a separate target directory under `D:\CodexData\CodexDownloads`, confirmed `DmlExecutionProvider`, and verified the warp/decoder each actually executed DirectML kernels. The result passed the same-input CPU fidelity check and generated the original portrait + Chinese SAPI audio at 164.9 ms/frame, 22x the previous CPU render-loop throughput. This still misses real-time rendering and leaves audio-motion preprocessing, live compositing and body actions unresolved. The dashboard's offline sample now uses this faster DirectML output.
 
+## 2026-12-12 — First official platform event adapter
+
+- Implemented a server-side YouTube Live Chat adapter over the official YouTube Data API v3 `liveChatMessages.list` endpoint. The dashboard starts it only for an active local session after `YOUTUBE_API_KEY` and `YOUTUBE_LIVE_CHAT_ID` are set in the server environment. The initial page establishes a cursor and is discarded to avoid replaying old audience messages. New text chat, Super Chat, Super Sticker and membership events receive a source-qualified event ID and flow through the existing deduplication, memory, allowlisted rule/decision and speech path. The public `/api/events` route still rejects forged `simulated:false` input; only the internal registered-adapter callback can mark a YouTube message as live.
+- Tests mock API pages and the decision provider; no network request was made. The real API key, quota, active chat, restricted-chat OAuth, and live message timing remain unverified. Keep API credentials server-side and keep a local operator session/emergency stop in control.
+
 ## Compatibility and fit matrix
 
 | Option | License / commercial notes | Runtime and API | Visual/audio fit | Decision |

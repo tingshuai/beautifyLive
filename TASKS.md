@@ -15,7 +15,7 @@
 - [x] Ground configured chat decisions in stored fan memory and recent logged interactions
 - [x] Opt-in memory/event retention policy and daily expiry purge
 - [x] Runtime HTTP smoke verification
-- [x] Automated control-plane, Windows SAPI, mocked Realtime audio and OBS WebSocket adapter tests (18 Windows tests passed; 17 passed and one platform-specific skip under WSL)
+- [x] Automated control-plane, Windows SAPI, mocked Realtime audio, OBS and YouTube adapter tests (23 Windows tests passed; 22 passed and one platform-specific skip under WSL)
 - [x] Create an original fictional adult avatar portrait and document provenance
 - [x] Run a licensed talking-head renderer on CPU and AMD DirectML against the original avatar and local Chinese speech; verify ONNX kernel placement, retain the improved offline sample, and record actual speed
 - [x] Add an authenticated OBS WebSocket status adapter and verify it against a local OBS 33.0.3 instance
@@ -34,5 +34,8 @@
 - [ ] Integrate a persistent live renderer feed
 - [ ] Connect the local operator/event system to a qualified Mynah avatar worker and verify audio/video through the live renderer
 - [x] Research official platform event access, AI labeling and account/app approval boundaries in `PLATFORM_ACCESS.md`
-- [ ] Integrate authorized platform event sources
+- [x] Add the official YouTube Live Chat API adapter with polling cursor, safe event normalization, deduplication, and dashboard connection controls
+- [ ] Provide an authorized YouTube API key and live chat ID; verify a real incoming chat/gift and API quota behavior
+- [ ] Add OAuth for private/member-only chats if required
+- [ ] Integrate other authorized platform sources after developer app review and event-scope approval
 - [ ] Run measured load and stability acceptance

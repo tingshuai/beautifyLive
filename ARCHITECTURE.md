@@ -19,7 +19,7 @@ The control panel currently drives a real local backend but its event buttons ar
 
 ## Boundaries
 
-- **EventSource**: platform-specific adapters emit normalized chat/follow/gift events.
+- **EventSource**: platform-specific adapters emit normalized chat/follow/gift events. The official YouTube Live Chat adapter polls only new events after establishing an initial cursor; public clients cannot submit live events to the server event endpoint.
 - **DecisionEngine**: returns the `BehaviorDecision` schema. The validator enforces enum values, speech size, priority, and safe fallbacks.
 - **ActionScheduler**: resolves catalog priority/interruption rules and action duration in local session state. It records intent but does not execute animation assets. Gift mappings are deterministic.
 - **MemoryStore**: SQLite persists only platform-local user ID, nickname, timestamps, counts, opted-in interests and short summaries.
@@ -47,3 +47,4 @@ The current host is Windows 11, Ryzen 7 7840HS, 48 GiB RAM and integrated Radeon
 - `GET /api/status`, `GET /api/logs`, `GET /api/fans/{user_id}`: local status and observability.
 - `GET /api/actions/catalog`: action catalog and transition/gift metadata.
 - `POST /api/speech/preview` and `GET /api/audio/{filename}`: local Chinese WAV generation and safe playback.
+- `GET /api/platforms/youtube/status`, `POST /api/platforms/youtube/start`, `POST /api/platforms/youtube/stop`: official Live Chat polling; disconnects when the local session is paused, stopped or emergency-stopped.

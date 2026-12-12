@@ -69,7 +69,9 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 ## Stage 6 — Platform adapters
 
 - [x] Research official and authorized event APIs for each requested platform; record scopes, AI disclosure and approval limits in `PLATFORM_ACCESS.md`.
-- [ ] Implement adapters only where terms and access allow; preserve simulator/operator controls otherwise.
+- [x] Implement the official YouTube Live Chat polling adapter with a new-message cursor, event normalization, persistent deduplication and local start/stop controls.
+- [ ] Configure an authorized Google API key/live chat, verify a real live event, and add OAuth for restricted chats if required.
+- [ ] Implement other adapters only after their platform grants the needed app and event scope; preserve simulator/operator controls otherwise.
 
 ## Stage 7 — Stability
 

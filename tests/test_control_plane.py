@@ -1,3 +1,4 @@
+import asyncio
 import tempfile
 import unittest
 import os
@@ -315,6 +316,110 @@ class ControlPlaneTests(unittest.TestCase):
         self.assertEqual(result["action"], "start")
         self.assertTrue(result["recording"])
         self.assertFalse(result["streaming"])
+
+    def test_youtube_adapter_normalizes_supported_public_chat_events(self):
+        from app.platforms.youtube import normalize_message
+
+        base = {"id": "event-1", "snippet": {"type": "textMessageEvent", "textMessageDetails": {"messageText": "你好"}}, "authorDetails": {"channelId": "UC123", "displayName": "观众甲"}}
+        self.assertEqual(normalize_message(base), {"event_id": "youtube:event-1", "kind": "chat", "user_id": "UC123", "nickname": "观众甲", "content": "你好"})
+        gift = {"id": "gift-1", "snippet": {"type": "superChatEvent"}, "authorDetails": {"channelId": "UC123", "displayName": "观众甲"}}
+        self.assertEqual(normalize_message(gift)["kind"], "gift")
+        system = {"id": "sys-1", "snippet": {"type": "tombstone"}, "authorDetails": {"channelId": "UC123"}}
+        self.assertIsNone(normalize_message(system))
+
+    def test_youtube_poller_discards_initial_history_and_deduplicates_live_events(self):
+        from app.platforms.youtube import YouTubeLiveChatPoller
+
+        class FakeClient:
+            def __init__(self):
+                self.tokens = []
+
+            def list_messages(self, page_token=None):
+                self.tokens.append(page_token)
+                if len(self.tokens) == 1:
+                    return {"items": [{"id": "old", "snippet": {"type": "textMessageEvent", "textMessageDetails": {"messageText": "不要重播"}}, "authorDetails": {"channelId": "UC1"}}], "nextPageToken": "cursor-1", "pollingIntervalMillis": 1000}
+                return {"items": [
+                    {"id": "old", "snippet": {"type": "textMessageEvent", "textMessageDetails": {"messageText": "不要重播"}}, "authorDetails": {"channelId": "UC1"}},
+                    {"id": "new", "snippet": {"type": "textMessageEvent", "textMessageDetails": {"messageText": "新弹幕"}}, "authorDetails": {"channelId": "UC1", "displayName": "观众"}},
+                ], "nextPageToken": "cursor-2", "pollingIntervalMillis": 1000}
+
+        async def scenario():
+            real_sleep = asyncio.sleep
+
+            async def no_wait(_seconds):
+                await real_sleep(0)
+
+            messages = []
+            received = asyncio.Event()
+            checks = 0
+
+            def should_continue():
+                nonlocal checks
+                checks += 1
+                return checks <= 2
+
+            async def on_event(message):
+                messages.append(message)
+                received.set()
+
+            poller = YouTubeLiveChatPoller(FakeClient())
+            with patch("app.platforms.youtube.asyncio.sleep", new=no_wait):
+                await poller.start(on_event, should_continue)
+                await asyncio.wait_for(received.wait(), timeout=2)
+                await real_sleep(0)
+                await poller.stop()
+            return messages, poller
+
+        messages, poller = asyncio.run(scenario())
+        self.assertEqual([message["event_id"] for message in messages], ["youtube:new"])
+        self.assertEqual(poller.state, "stopped")
+
+    def test_youtube_live_connection_requires_server_credentials(self):
+        with patch.dict(os.environ, {"YOUTUBE_API_KEY": "", "YOUTUBE_LIVE_CHAT_ID": ""}):
+            status = self.client.get("/api/platforms/youtube/status")
+            response = self.client.post("/api/platforms/youtube/start")
+        self.assertEqual(status.json()["state"], "not_configured")
+        self.assertEqual(response.status_code, 409)
+
+    def test_registered_live_chat_can_use_configured_decision_adapter(self):
+        from app.main import EventInput, _ingest_event
+        from app.decision_engine import BehaviorDecision
+
+        called = []
+
+        async def fake_decide(event, fan, profile):
+            called.append((event["content"], profile["persona"]))
+            return BehaviorDecision(speech="你好，欢迎来玩", emotion="happy", expression="smile", action="smile", voice_style="gentle", priority=1, interruptible=True), {"model": "test", "request_id": "req-test", "input_tokens": 1, "output_tokens": 1}
+
+        async def scenario():
+            with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key", "OPENAI_DECISION_MODEL": "test-model"}), patch("app.decision_engine.decide", new=fake_decide), patch("app.main.get_profile", return_value={"voice_provider": "unconfigured", "persona": "友好但不索要礼物"}):
+                return await _ingest_event(EventInput(event_id="yt-chat-1", kind="chat", user_id="UC123", nickname="回访观众", content="我又来了", simulated=False), registered_adapter=True)
+
+        self.client.post("/api/control/start").raise_for_status()
+        result = asyncio.run(scenario())
+        self.assertEqual(called, [("我又来了", "友好但不索要礼物")])
+        self.assertEqual(result["decision"]["speech"], "你好，欢迎来玩")
+        self.assertFalse(result["simulated"])
+
+    def test_pausing_or_stopping_session_disconnects_youtube_poller(self):
+        class FakePoller:
+            def __init__(self):
+                self.stops = 0
+
+            def status(self):
+                return {"active": True}
+
+            async def stop(self):
+                self.stops += 1
+                return {"state": "stopped", "active": False, "error": None}
+
+        poller = FakePoller()
+        with patch.object(main, "youtube_poller", poller):
+            self.client.post("/api/control/start").raise_for_status()
+            self.client.post("/api/control/pause").raise_for_status()
+            self.client.post("/api/control/resume").raise_for_status()
+            self.client.post("/api/control/stop").raise_for_status()
+        self.assertEqual(poller.stops, 2)
 
     def test_retention_is_opt_in_and_purges_expired_memory(self):
         old = "2000-01-01T00:00:00+00:00"
