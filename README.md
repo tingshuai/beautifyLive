@@ -45,6 +45,8 @@ The dashboard also saves a persona and exact gift-to-action mappings locally. Th
 
 Event IDs are deduplicated. Automatic repeat welcomes, same-viewer gift actions, and model-selected actions have separate cooldowns; operator-triggered actions remain under the operator's control.
 
+Audience memory retention is off by default. Set a retention period in the dashboard to enable a daily expiry purge; individual memory and associated event history can also be deleted directly.
+
 The resource panel samples CPU and system memory from the local OS. It reports GPU/VRAM as unavailable until an avatar renderer supplies measured values; token counts are shown as usage and are not presented as currency cost.
 
 ## Next requirements

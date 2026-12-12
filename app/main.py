@@ -188,6 +188,10 @@ class GiftRulesInput(BaseModel):
         return {name.strip()[:80]: action for name, action in values.items() if name.strip()}
 
 
+class PrivacySettingsInput(BaseModel):
+    retention_days: int = Field(default=0, ge=0, le=3650)
+
+
 def add_behavior(action: str, source: str, detail: str, priority: int | None = None, interruptible: bool | None = None, cooldown: tuple[str, str, int] | None = None) -> dict:
     requested_priority = ACTION_CATALOG[action]["priority"] if priority is None else max(0, min(5, priority))
     requested_interruptible = ACTION_CATALOG[action]["interruptible"] if interruptible is None else interruptible
@@ -347,6 +351,7 @@ def metrics():
 @app.get("/api/status")
 def get_status():
     expire_action()
+    purge_expired_memory()
     with closing(connect_db()) as db:
         fans = db.execute("SELECT COUNT(*) n FROM fans").fetchone()["n"]
         events = db.execute("SELECT COUNT(*) n FROM event_log").fetchone()["n"]
@@ -367,6 +372,31 @@ def get_profile():
     with closing(connect_db()) as db:
         row = db.execute("SELECT value FROM app_settings WHERE key='host_profile'").fetchone()
     return json.loads(row["value"]) if row else {"display_name": "", "persona": "", "voice_provider": "unconfigured", "voice_id": ""}
+
+
+def read_privacy_settings() -> dict:
+    with closing(connect_db()) as db:
+        row = db.execute("SELECT value FROM app_settings WHERE key='privacy_settings'").fetchone()
+    return json.loads(row["value"]) if row else {"retention_days": 0}
+
+
+def purge_expired_memory(force: bool = False) -> dict:
+    retention_days = read_privacy_settings()["retention_days"]
+    if retention_days == 0:
+        return {"deleted_fans": 0, "deleted_events": 0, "retention_disabled": True}
+    with closing(connect_db()) as db:
+        last = db.execute("SELECT value FROM app_settings WHERE key='retention_last_run'").fetchone()
+        last_run = float(json.loads(last["value"])) if last else 0
+        now = time.time()
+        if not force and now - last_run < 24 * 60 * 60:
+            return {"deleted_fans": 0, "deleted_events": 0, "retention_disabled": False, "skipped": "already checked in the last 24 hours"}
+        cutoff = datetime.fromtimestamp(now - retention_days * 86400, timezone.utc).isoformat(timespec="seconds")
+        events_deleted = db.execute("DELETE FROM event_log WHERE created_at < ?", (cutoff,)).rowcount
+        fans_deleted = db.execute("DELETE FROM fans WHERE last_seen < ?", (cutoff,)).rowcount
+        db.execute("DELETE FROM action_cooldowns WHERE last_at < ?", (now - retention_days * 86400,))
+        db.execute("INSERT INTO app_settings(key,value,updated_at) VALUES('retention_last_run',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at", (json.dumps(now), now_iso()))
+        db.commit()
+    return {"deleted_fans": fans_deleted, "deleted_events": events_deleted, "retention_disabled": False, "cutoff": cutoff}
 
 
 @app.put("/api/settings/profile")
@@ -395,6 +425,24 @@ def save_gift_rules(rules: GiftRulesInput):
         db.executemany("INSERT INTO gift_rules(gift_name,action,updated_at) VALUES(?,?,?)", [(name, action, now_iso()) for name, action in rules.mappings.items()])
         db.commit()
     return get_gift_rules()
+
+
+@app.get("/api/settings/privacy")
+def get_privacy():
+    return read_privacy_settings()
+
+
+@app.put("/api/settings/privacy")
+def save_privacy(settings: PrivacySettingsInput):
+    with closing(connect_db()) as db:
+        db.execute("INSERT INTO app_settings(key,value,updated_at) VALUES('privacy_settings',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at", (json.dumps(settings.model_dump()), now_iso()))
+        db.commit()
+    return settings.model_dump()
+
+
+@app.post("/api/maintenance/purge")
+def run_retention_purge():
+    return purge_expired_memory(force=True)
 
 
 @app.get("/api/logs")

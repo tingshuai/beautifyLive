@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -130,6 +131,22 @@ class ControlPlaneTests(unittest.TestCase):
         self.assertIn(metrics["gpu_status"], ["renderer_disconnected", "connected"])
         if metrics["gpu_status"] == "renderer_disconnected":
             self.assertIsNone(metrics["gpu_memory_total_bytes"])
+
+    def test_retention_is_opt_in_and_purges_expired_memory(self):
+        old = "2000-01-01T00:00:00+00:00"
+        with closing(main.connect_db()) as db:
+            db.execute("INSERT INTO fans(user_id,nickname,first_seen,last_seen,interaction_count) VALUES(?,?,?,?,?)", ("old-viewer", "旧观众", old, old, 1))
+            db.execute("INSERT INTO event_log(created_at,kind,user_id,nickname,content,simulated,decision) VALUES(?,?,?,?,?,?,?)", (old, "chat", "old-viewer", "旧观众", "old", 1, "{}"))
+            db.commit()
+        disabled = self.client.post("/api/maintenance/purge").json()
+        self.assertTrue(disabled["retention_disabled"])
+        self.assertEqual(self.client.get("/api/fans/old-viewer").status_code, 200)
+        saved = self.client.put("/api/settings/privacy", json={"retention_days": 30})
+        self.assertEqual(saved.json()["retention_days"], 30)
+        purged = self.client.post("/api/maintenance/purge").json()
+        self.assertEqual(purged["deleted_fans"], 1)
+        self.assertEqual(purged["deleted_events"], 1)
+        self.assertEqual(self.client.get("/api/fans/old-viewer").status_code, 404)
 
     def test_openai_adapter_validates_structured_decision(self):
         from app import decision_engine

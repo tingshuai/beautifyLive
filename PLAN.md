@@ -43,7 +43,8 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 - [x] Allow an operator to update explicit interests/summary and delete a fan's memory plus associated events.
 - [ ] Add retention/forget controls and validate summaries with real interaction sessions.
 - [x] Persist same-viewer action cooldowns: repeat welcomes wait 180 seconds; repeated gift actions wait 5 seconds; model-selected chat actions wait 8 seconds.
-- [ ] Add configurable retention and run a continuous simulation to validate memory summaries and quiet-room behavior.
+- [x] Add opt-in retention settings and daily purge of expired event/fan records; keep per-fan forget available.
+- [ ] Run a continuous simulation to validate memory summaries and quiet-room behavior.
 
 ## Stage 5 — Dashboard and OBS
 
