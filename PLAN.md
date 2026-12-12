@@ -27,6 +27,7 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 - [x] Add deterministic gift-to-action dispatch.
 - [x] Implement server-side OpenAI Responses API calls with strict JSON Schema and local validation.
 - [x] Manage and pass the operator-edited persona to the decision adapter.
+- [x] Pass verified profile/memory plus up to five prior interactions into each configured chat decision.
 - [ ] Supply an API key/model and verify live responses.
 - [ ] Verify memory-grounded returning-fan responses.
 

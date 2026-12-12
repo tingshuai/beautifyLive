@@ -11,6 +11,7 @@
 - [x] Persona editor and persisted gift/action mapping editor
 - [x] CPU/RAM sampler and honest unavailable GPU/VRAM status
 - [x] Same-viewer cooldowns for repeat welcome, gift and model-selected actions
+- [x] Ground configured chat decisions in stored fan memory and recent logged interactions
 - [x] Opt-in memory/event retention policy and daily expiry purge
 - [x] Runtime HTTP smoke verification
 - [x] Automated control-plane tests (11 passed)

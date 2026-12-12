@@ -514,10 +514,15 @@ async def ingest_event(ev: EventInput):
             from .decision_engine import decide
             with closing(connect_db()) as db:
                 fan_row = db.execute("SELECT user_id,nickname,first_seen,last_seen,interaction_count,interests,summary FROM fans WHERE user_id=?", (ev.user_id,)).fetchone()
+                if ev.event_id:
+                    recent_rows = db.execute("SELECT kind,content,created_at FROM event_log WHERE user_id=? AND (event_id IS NULL OR event_id != ?) ORDER BY id DESC LIMIT 5", (ev.user_id, ev.event_id)).fetchall()
+                else:
+                    recent_rows = db.execute("SELECT kind,content,created_at FROM event_log WHERE user_id=? ORDER BY id DESC LIMIT 5", (ev.user_id,)).fetchall()
             fan_memory = None
             if fan_row:
                 fan_memory = dict(fan_row)
                 fan_memory["interests"] = json.loads(fan_memory["interests"])
+                fan_memory["recent_interactions"] = [dict(row) for row in reversed(recent_rows)]
             profile = get_profile()
             model_decision, usage_data = await decide({
                 "kind": ev.kind, "content": ev.content, "nickname": ev.nickname,

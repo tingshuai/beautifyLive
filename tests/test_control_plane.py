@@ -163,8 +163,9 @@ class ControlPlaneTests(unittest.TestCase):
 
         async def run():
             with patch.dict("os.environ", {"OPENAI_API_KEY": "test-only", "OPENAI_DECISION_MODEL": "unit-test-model"}), patch.object(decision_engine, "_post_response", return_value=response) as post:
-                result = await decision_engine.decide({"kind": "chat", "content": "晚上好"}, {"known": False}, {"persona": "温和亲切，回答简短。"})
+                result = await decision_engine.decide({"kind": "chat", "content": "晚上好"}, {"known": False, "recent_interactions": [{"kind": "chat", "content": "喜欢旅行"}]}, {"persona": "温和亲切，回答简短。"})
                 self.assertIn("温和亲切", post.call_args.args[3])
+                self.assertIn("喜欢旅行", post.call_args.args[2])
                 return result
 
         import asyncio
