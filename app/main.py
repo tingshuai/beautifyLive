@@ -43,6 +43,7 @@ load_local_env()
 
 app = FastAPI(title="AI Virtual Livestream Control", version="0.1.0")
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+app.mount("/assets", StaticFiles(directory=ROOT / "assets"), name="assets")
 
 ACTION_CATALOG = {
     "idle": {"label": "自然待机", "type": "idle", "duration_sec": 0, "priority": 0, "interruptible": True, "enter_sec": 1.2, "exit_sec": 1.2, "gift": None, "asset": None},

@@ -1,6 +1,6 @@
 # AI Virtual Livestream
 
-An operator-controlled, modular foundation for an AI virtual livestream host. This repository currently provides a real local control API, event simulator, allowlisted priority action scheduler, event logs, SQLite audience memory and an OpenAI structured-decision adapter. It does not yet render an avatar or stream to OBS/platforms. It can generate and serve a local Windows Chinese SAPI WAV preview, and can synthesize configured AI decisions through that adapter.
+An operator-controlled, modular foundation for an AI virtual livestream host. This repository currently provides a real local control API, event simulator, allowlisted priority action scheduler, event logs, SQLite audience memory and an OpenAI structured-decision adapter. It includes an original static adult avatar source portrait but does not animate it or stream to OBS/platforms. It can generate and serve a local Windows Chinese SAPI WAV preview, and can synthesize configured AI decisions through that adapter.
 
 The operator UI identifies the host as AI generated. All test events are marked simulated. The service listens on localhost only by default.
 
@@ -52,4 +52,4 @@ The resource panel samples CPU and system memory from the local OS. It reports G
 
 ## Next requirements
 
-See `PLAN.md`, `TASKS.md`, `ARCHITECTURE.md`, `DECISIONS.md` and `TEST_REPORT.md`. Real avatar acceptance needs an authorized adult avatar/source video and licensed action media. Real OpenAI decisions require an API key and billing authorization. Real-time lip sync is expected to run on a CUDA GPU stronger than the current integrated AMD graphics.
+See `PLAN.md`, `TASKS.md`, `ARCHITECTURE.md`, `DECISIONS.md` and `TEST_REPORT.md`. The project includes an original generated static adult avatar portrait; animation acceptance still needs consistent talking/dance media and a qualified renderer. Real OpenAI decisions require an API key and billing authorization. Real-time lip sync is expected to run on a CUDA GPU stronger than the current integrated AMD graphics.

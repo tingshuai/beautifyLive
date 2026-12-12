@@ -16,6 +16,7 @@
 - The FastAPI service started successfully at `http://127.0.0.1:8765`; `GET /api/health` returned `ok: true`.
 - The dashboard HTML was served by the running app and had the expected page title.
 - Windows SAPI acceptance: the HTTP smoke selected the installed Microsoft Huihui Desktop zh-CN voice (the dashboard exposes this same setting), `POST /api/speech/preview` generated a WAV and `GET /api/audio/{filename}` returned HTTP 200. ffprobe verified PCM signed 16-bit, 22,050 Hz, mono audio; the checked sample was 3.87 seconds. The test created the clip with the local OS voice; it does not establish naturalness comparable to a human or low-latency avatar lip-sync.
+- Avatar source asset: an original fictional adult half-body portrait is present at `assets/avatars/original_host.png` (1086×1448 RGB PNG); its origin and static-only limitations are recorded beside the asset. The dashboard serves it as a clearly labeled static source image. HTTP checks verify its route returns the PNG. This does not claim a live animation or a real-time avatar preview.
 - OpenAI Realtime protocol test: mocked `session.created`, `session.updated`, audio delta and `response.done` events were converted into a validated mono 24 kHz WAV. The adapter sends `gpt-realtime-2.1-mini` by default, passes the exact decision text, and never contacts the service in tests. A live API call remains unverified because credentials are absent.
 - Open-source TTS benchmark: CosyVoice.cpp v0.2.1 with Fun-CosyVoice3-0.5B-2512 Q8_0, CPU backend on the AMD Ryzen 7 7840HS (12 threads), synthesized an 11.24-second 24 kHz mono float WAV from Chinese text in 28.04 seconds of TTS generation (29.10 seconds total including load). Effective real-time factor was about 2.50, far slower than live use; prompt frontend preparation took 2.94 seconds. CPU backend loaded correctly. This is an actual measurement, not a project-reported claim.
 - The action catalog returned all 10 allowlisted action IDs.
@@ -34,7 +35,7 @@
 
 ## Acceptance gaps
 
-- This validates the local backend and dashboard delivery only. The preview intentionally shows no character because no licensed adult avatar media is supplied.
+- The dashboard now displays the original static avatar source image. No renderer, face animation, talking/dancing video or generated lip-sync is available yet.
 - No OpenAI API key/model is configured, so live structured decisions, Realtime speech generation and automatic AI replies remain unverified. Windows SAPI voice preview and WAV serving are tested, but that voice is only a local fallback baseline. Adapter tests use mocked responses and do not incur API charges.
 - The machine lacks an NVIDIA CUDA GPU; real-time photorealistic lip-sync has not been run.
 - OBS is not installed/connected, and no platform event adapter is configured.

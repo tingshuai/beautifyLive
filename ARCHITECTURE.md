@@ -15,7 +15,7 @@ Local operator dashboard
      Windows SAPI preview adapter / avatar / stream interfaces
 ```
 
-The control panel currently drives a real local backend but its event buttons are explicitly a simulator. Actions are allowlisted, priority-scheduled, timed and logged; no animation executor or renderer is connected yet. It does not render an avatar or send a stream. A local Windows SAPI adapter generates Mandarin WAV previews; configured OpenAI decisions can pass their validated speech text to that adapter. The service binds to `127.0.0.1` by default.
+The control panel currently drives a real local backend but its event buttons are explicitly a simulator. Actions are allowlisted, priority-scheduled, timed and logged; no animation executor or renderer is connected yet. It shows an original generated adult character portrait as a static source image, not an animated preview. It does not send a stream. Local Windows SAPI and the credential-gated OpenAI Realtime adapter generate Mandarin WAV audio. The service binds to `127.0.0.1` by default.
 
 ## Boundaries
 
@@ -24,7 +24,7 @@ The control panel currently drives a real local backend but its event buttons ar
 - **ActionScheduler**: resolves catalog priority/interruption rules and action duration in local session state. It records intent but does not execute animation assets. Gift mappings are deterministic.
 - **MemoryStore**: SQLite persists only platform-local user ID, nickname, timestamps, counts, opted-in interests and short summaries.
 - **SpeechProvider**: interchangeable TTS boundary. Windows SAPI generates local preview WAVs. A server-side OpenAI Realtime WebSocket adapter can convert validated decision text into 24 kHz PCM WAV audio. Both are verified locally or with mocked protocol events; Realtime has not been live-tested without credentials. CosyVoice.cpp is documented as a candidate but measured too slow on this CPU.
-- **AvatarRenderer**: consumes speech audio and action state; LiveTalking is the first integration candidate.
+- **AvatarRenderer**: consumes the original static character source, speech audio and action state; LiveTalking is the first integration candidate. No renderer is installed or connected yet.
 - **StreamOutput**: browser preview/WebRTC or OBS-compatible output, independently replaceable.
 - **Operator controls**: pause, resume, stop, emergency stop remain available regardless of AI state.
 

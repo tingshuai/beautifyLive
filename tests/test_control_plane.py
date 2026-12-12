@@ -201,6 +201,14 @@ class ControlPlaneTests(unittest.TestCase):
         if metrics["gpu_status"] == "renderer_disconnected":
             self.assertIsNone(metrics["gpu_memory_total_bytes"])
 
+    def test_original_avatar_source_is_served_as_a_static_image(self):
+        response = self.client.get("/assets/avatars/original_host.png")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["content-type"], "image/png")
+        self.assertTrue(response.content.startswith(b"\x89PNG\r\n\x1a\n"))
+        page = self.client.get("/").text
+        self.assertIn("静态角色源图 · 未动画", page)
+
     def test_retention_is_opt_in_and_purges_expired_memory(self):
         old = "2000-01-01T00:00:00+00:00"
         with closing(main.connect_db()) as db:

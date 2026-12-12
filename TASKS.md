@@ -14,8 +14,9 @@
 - [x] Ground configured chat decisions in stored fan memory and recent logged interactions
 - [x] Opt-in memory/event retention policy and daily expiry purge
 - [x] Runtime HTTP smoke verification
-- [x] Automated control-plane, Windows SAPI and mocked Realtime audio endpoint tests (13 passed)
-- [ ] Obtain authorized adult avatar and dance/talking media
+- [x] Automated control-plane, Windows SAPI and mocked Realtime audio endpoint tests (14 passed)
+- [x] Create an original fictional adult avatar portrait and document provenance
+- [ ] Generate or obtain consistent talking/dance footage and benchmark it with a real renderer
 - [x] Add a real Windows Chinese SAPI WAV preview and voice selection in the control panel
 - [x] Add an OpenAI Realtime audio-generation adapter using the current streaming WebSocket workflow and validate it with mocked events
 - [x] Benchmark an open-source Chinese TTS model on the available CPU; record why it is not selected for live speech

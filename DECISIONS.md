@@ -10,7 +10,7 @@
 - **Decision output:** Pydantic-validated JSON allowlists. Gift mappings run deterministically without a model call.
 - **OpenAI decisions:** Implement the server-side Responses API adapter with strict JSON Schema plus independent Pydantic validation. Credentials and model name are loaded from process environment or ignored local `.env`. Calls request `store:false`, and usage token counts/request IDs are retained without conversation payloads. No live API call has been verified yet.
 - **Platform access:** Begin with local simulator and operator controls; no platform scraping, credential bypass, or unattended access assumption.
-- **Avatar assets:** Do not ship an unlicensed human likeness or third-party action footage. The user must provide an authorized adult avatar source and any licensed action media before render validation.
+- **Avatar assets:** Use an original generated fictional adult portrait as the source image; do not ship an unlicensed human likeness or third-party action footage. The talking/dance clips still require generation with a compatible animation service or appropriately licensed media before render validation.
 
 ## Research sources
 
@@ -65,3 +65,9 @@ References:
 - Added a server-side Realtime WebSocket speech adapter for exact Chinese text-to-audio generation. It requests the currently documented `gpt-realtime-2.1-mini` model by default, accepts only published Realtime voice IDs, receives PCM chunks over the server-owned WebSocket, writes a 24 kHz mono WAV and never exposes the API key to the browser. The adapter runs only when the operator selects OpenAI Realtime and supplies `OPENAI_API_KEY`; both manual preview and validated AI decisions can use it.
 - The current Audio API `/v1/audio/speech` model lineup is scheduled to shut down on 2027-01-06. New integrations are directed to Realtime, so the system uses the WebSocket workflow instead of adding a dependency on the soon-to-be-retired Speech endpoint. Live latency, Chinese voice quality, billing and interruption behavior remain unverified without authorized credentials.
 - Official Realtime conversation docs show the `conversation.item.create` input text event, `response.create` audio output request and `response.output_audio.delta` event handling used by this adapter: [Realtime conversations](https://developers.openai.com/api/docs/guides/realtime-conversations). Model and current migration guidance: [GPT-Realtime-2.1 mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini), [Text to speech](https://developers.openai.com/api/docs/guides/text-to-speech).
+
+
+## 2026-12-12 — Original avatar source image
+
+- Created and added `assets/avatars/original_host.png`, an original fictional adult character portrait generated with ImageGen. No real person or reference photograph was used. The dashboard serves it as a clearly labeled static source image; it is not a live renderer preview and contains no motion or lip-sync.
+- Provenance and limits are documented in `assets/avatars/README.md`. Continue with motion generation only when an authorized renderer is available; preserve this character's identity and clothing across talking and dance assets.
