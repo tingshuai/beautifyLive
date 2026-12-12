@@ -15,7 +15,7 @@ Local operator dashboard
      Windows SAPI preview adapter / avatar / stream interfaces
 ```
 
-The control panel currently drives a real local backend but its event buttons are explicitly a simulator. Actions are allowlisted, priority-scheduled, timed and logged; no animation executor or renderer is connected yet. It shows an original generated adult character portrait as a static source image, not an animated preview. It does not send a stream. Local Windows SAPI and the credential-gated OpenAI Realtime adapter generate Mandarin WAV audio. The service binds to `127.0.0.1` by default.
+The control panel currently drives a real local backend but its event buttons are explicitly a simulator. Actions are allowlisted, priority-scheduled, timed and logged; no live animation executor or renderer is connected. It shows the original generated adult character portrait as a static source image and includes a separately labeled offline mouth-animation sample. Ampixa talkinghead generated that 3.88-second clip from the portrait and a real Windows SAPI Chinese WAV, but needed 383.67 seconds on CPU and is not suitable for live preview on this host. It does not animate the body or implement the ten action IDs. It does not send a stream. Local Windows SAPI and the credential-gated OpenAI Realtime adapter generate Mandarin WAV audio. The service binds to `127.0.0.1` by default.
 
 ## Boundaries
 
@@ -34,7 +34,7 @@ Model output is data, never executable instructions. The browser cannot submit a
 
 Use Python 3.12 + FastAPI + SQLite for the local control plane; plain HTML/CSS/JS keeps setup small. Keep LiveTalking as the leading integrated avatar candidate because its current repository documents API-driven text/audio, action video orchestration and WebRTC/RTMP output. Start in its documented Linux/CUDA environment, not native Windows on this machine. For a custom lip-sync path, evaluate MuseTalk. LivePortrait is useful for portrait motion but is not a speaking renderer by itself.
 
-The current host is Windows 11, Ryzen 7 7840HS, 48 GiB RAM and integrated Radeon 780M (reported 4 GiB adapter memory); no NVIDIA CUDA device or `nvidia-smi` is present. The host can run control-plane work, but does not meet LiveTalking's published RTX 3060 Wav2Lip / RTX 3080 Ti MuseTalk recommendations. It is not a credible target for live photorealistic lip-sync at 25 FPS. WSL2 has not been detected or evaluated. A qualified CUDA GPU (local or authorized remote) is required before renderer performance acceptance.
+The current host is Windows 11, Ryzen 7 7840HS, 48 GiB RAM and integrated Radeon 780M (reported 4 GiB adapter memory); no NVIDIA CUDA device or `nvidia-smi` is present. The host can run control-plane work, but does not meet LiveTalking's published RTX 3060 Wav2Lip / RTX 3080 Ti MuseTalk recommendations. Ampixa talkinghead ran on CPU but measured 3,769.9 ms/frame (0.27 FPS); its Windows DirectML result was on an RTX 3050 Ti and AMD 780M remains unqualified. The 25 FPS goal is unmet. WSL2 has not been detected or evaluated. A qualified accelerated renderer or licensed external render service is needed before live-render performance acceptance.
 
 ## Interfaces
 

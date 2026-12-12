@@ -206,8 +206,12 @@ class ControlPlaneTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers["content-type"], "image/png")
         self.assertTrue(response.content.startswith(b"\x89PNG\r\n\x1a\n"))
+        sample = self.client.get("/assets/avatars/offline_lipsync_sample.mp4")
+        self.assertEqual(sample.status_code, 200)
+        self.assertEqual(sample.headers["content-type"], "video/mp4")
         page = self.client.get("/").text
         self.assertIn("静态角色源图 · 未动画", page)
+        self.assertIn("离线口型测试片", page)
 
     def test_retention_is_opt_in_and_purges_expired_memory(self):
         old = "2000-01-01T00:00:00+00:00"

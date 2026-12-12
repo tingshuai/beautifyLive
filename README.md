@@ -2,7 +2,7 @@
 
 An operator-controlled, modular foundation for an AI virtual livestream host. This repository currently provides a real local control API, event simulator, allowlisted priority action scheduler, event logs, SQLite audience memory and an OpenAI structured-decision adapter. It includes an original static adult avatar source portrait but does not animate it or stream to OBS/platforms. It can generate and serve a local Windows Chinese SAPI WAV preview, and can synthesize configured AI decisions through that adapter.
 
-The operator UI identifies the host as AI generated. All test events are marked simulated. The service listens on localhost only by default.
+The operator UI identifies the host as AI generated. The original fictional adult portrait is generated for this project; an offline talking-head sample made from it with a local Chinese SAPI WAV is also available. All test events are marked simulated. The service listens on localhost only by default.
 
 ## Requirements
 
@@ -25,7 +25,7 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765). The dashboard's chat/f
 
 Copy `.env.example` to `.env` and set `OPENAI_API_KEY` and `OPENAI_DECISION_MODEL` to enable structured decisions for simulated chat events. The server reads `.env`; never commit it. The adapter calls the Responses API, requests strict JSON Schema, validates it again locally, and stores only token counts and request metadata. Model-selected actions still pass the local action whitelist. A missing key, failed request, refusal or invalid response produces no speech or action.
 
-The local Windows SAPI preview works. The OpenAI Realtime speech adapter is wired but requires an API key and paid API access; the avatar renderer remains disconnected. The Responses decision adapter has only been verified with mocked API responses until credentials are supplied.
+The local Windows SAPI preview works. An Ampixa talkinghead offline renderer produced a sample, but CPU rendering took 383.67 seconds for 3.88 seconds of video (3,769.9 ms/frame). It is not connected as a live renderer. The OpenAI Realtime speech adapter is wired but requires an API key and paid API access. The Responses decision adapter has only been verified with mocked API responses until credentials are supplied.
 
 ## API
 

@@ -16,6 +16,7 @@
 - [x] Runtime HTTP smoke verification
 - [x] Automated control-plane, Windows SAPI and mocked Realtime audio endpoint tests (14 passed)
 - [x] Create an original fictional adult avatar portrait and document provenance
+- [x] Run a licensed talking-head renderer against the original avatar and local Chinese speech; keep the generated result explicitly labeled as offline and record its measured speed
 - [ ] Generate or obtain consistent talking/dance footage and benchmark it with a real renderer
 - [x] Add a real Windows Chinese SAPI WAV preview and voice selection in the control panel
 - [x] Add an OpenAI Realtime audio-generation adapter using the current streaming WebSocket workflow and validate it with mocked events

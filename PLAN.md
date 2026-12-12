@@ -19,6 +19,7 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 - [x] Create a web control panel with explicitly simulated event controls and AI disclosure.
 - [x] Verify API and dashboard delivery with HTTP smoke checks and automated backend tests.
 - [x] Create an original AI-generated adult half-body avatar source portrait.
+- [x] Generate and visually inspect one offline mouth-animation sample using the same portrait and a real local Chinese WAV; label it as offline, not a live preview.
 - [ ] Create or obtain authorized talking and dance motion footage for this same character.
 - [ ] Run a real lip-sync renderer on qualified hardware.
 - [x] Generate and serve a local Chinese WAV with Windows SAPI.
