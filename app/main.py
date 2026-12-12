@@ -114,6 +114,13 @@ def init_db() -> None:
                 action TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS action_cooldowns (
+                user_id TEXT NOT NULL,
+                event_kind TEXT NOT NULL,
+                action TEXT NOT NULL,
+                last_at REAL NOT NULL,
+                PRIMARY KEY(user_id,event_kind,action)
+            );
         """)
         event_columns = {row["name"] for row in db.execute("PRAGMA table_info(event_log)")}
         if "event_id" not in event_columns:
@@ -181,7 +188,7 @@ class GiftRulesInput(BaseModel):
         return {name.strip()[:80]: action for name, action in values.items() if name.strip()}
 
 
-def add_behavior(action: str, source: str, detail: str, priority: int | None = None, interruptible: bool | None = None) -> dict:
+def add_behavior(action: str, source: str, detail: str, priority: int | None = None, interruptible: bool | None = None, cooldown: tuple[str, str, int] | None = None) -> dict:
     requested_priority = ACTION_CATALOG[action]["priority"] if priority is None else max(0, min(5, priority))
     requested_interruptible = ACTION_CATALOG[action]["interruptible"] if interruptible is None else interruptible
     with state_lock:
@@ -194,6 +201,16 @@ def add_behavior(action: str, source: str, detail: str, priority: int | None = N
             return {"accepted": False, "action": action, "source": source, "detail": "deferred by higher-priority action", "current_action": current_action}
         if active and not state["current_action_interruptible"] and requested_priority <= state["current_action_priority"]:
             return {"accepted": False, "action": action, "source": source, "detail": "blocked by non-interruptible action", "current_action": current_action}
+        if cooldown:
+            user_id, event_kind, cooldown_sec = cooldown
+            now = time.time()
+            with closing(connect_db()) as db:
+                row = db.execute("SELECT last_at FROM action_cooldowns WHERE user_id=? AND event_kind=? AND action=?", (user_id, event_kind, action)).fetchone()
+                if row and now - row["last_at"] < cooldown_sec:
+                    remaining = int(cooldown_sec - (now - row["last_at"])) + 1
+                    return {"accepted": False, "action": action, "source": source, "detail": f"same-user {event_kind} action cooldown ({remaining}s remaining)", "current_action": current_action}
+                db.execute("INSERT INTO action_cooldowns(user_id,event_kind,action,last_at) VALUES(?,?,?,?) ON CONFLICT(user_id,event_kind,action) DO UPDATE SET last_at=excluded.last_at", (user_id, event_kind, action, now))
+                db.commit()
         duration = ACTION_CATALOG[action]["duration_sec"]
         action_until = time.time() + duration if duration else None
         with closing(connect_db()) as db:
@@ -303,7 +320,9 @@ def event_decision(ev: EventInput) -> dict:
     elif ev.kind == "chat":
         reason = "chat recorded; LLM and TTS are not connected"
     if action:
-        scheduled = add_behavior(action, "gift_rule" if ev.kind == "gift" else "operator", reason)
+        cooldown_sec = 180 if ev.kind == "follow" else 5 if ev.kind == "gift" else 0
+        cooldown = (ev.user_id, ev.kind, cooldown_sec) if ev.user_id and cooldown_sec else None
+        scheduled = add_behavior(action, "gift_rule" if ev.kind == "gift" else "event_rule", reason, cooldown=cooldown)
         if not scheduled["accepted"]:
             reason = scheduled["detail"]
             action = None
@@ -414,6 +433,7 @@ def forget_fan(user_id: str):
         cursor = db.execute("DELETE FROM fans WHERE user_id=?", (user_id,))
         if cursor.rowcount:
             db.execute("DELETE FROM event_log WHERE user_id=?", (user_id,))
+            db.execute("DELETE FROM action_cooldowns WHERE user_id=?", (user_id,))
         db.commit()
     if cursor.rowcount == 0:
         raise HTTPException(404, "No stored interaction for this user ID")
@@ -456,7 +476,8 @@ async def ingest_event(ev: EventInput):
                 "current_action": state["current_action"], "viewer_count": state["viewer_count"],
             }, fan_memory, profile)
             decision = {**model_decision.model_dump(), "reason": "OpenAI structured decision passed local validation; renderer disconnected"}
-            scheduled = add_behavior(model_decision.action, "llm", f"emotion={model_decision.emotion}; priority={model_decision.priority}", model_decision.priority, model_decision.interruptible)
+            cooldown = (ev.user_id, "chat", 8) if ev.user_id else None
+            scheduled = add_behavior(model_decision.action, "llm", f"emotion={model_decision.emotion}; priority={model_decision.priority}", model_decision.priority, model_decision.interruptible, cooldown)
             if not scheduled["accepted"]:
                 decision["action"] = None
                 decision["reason"] = scheduled["detail"]

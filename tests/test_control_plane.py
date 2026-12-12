@@ -90,6 +90,20 @@ class ControlPlaneTests(unittest.TestCase):
         self.assertEqual(status["current_action"], "dance_a")
         self.assertFalse(status["current_action_interruptible"])
 
+    def test_repeat_follow_action_is_cooled_down_for_same_viewer(self):
+        self.client.post("/api/control/start").raise_for_status()
+        first = self.client.post("/api/events", json={
+            "event_id": "follow-1", "kind": "follow", "user_id": "viewer-cooldown",
+            "nickname": "回访观众", "simulated": True,
+        }).json()
+        second = self.client.post("/api/events", json={
+            "event_id": "follow-2", "kind": "follow", "user_id": "viewer-cooldown",
+            "nickname": "回访观众", "simulated": True,
+        }).json()
+        self.assertEqual(first["decision"]["action"], "wave")
+        self.assertIsNone(second["decision"]["action"])
+        self.assertIn("cooldown", second["decision"]["reason"])
+
     def test_persona_and_gift_rules_are_persistent_and_allowlisted(self):
         profile = self.client.put("/api/settings/profile", json={
             "display_name": "小云", "persona": "亲切、简短，不索取礼物。",

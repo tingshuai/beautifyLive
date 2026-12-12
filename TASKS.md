@@ -10,8 +10,9 @@
 - [x] Priority/interruptibility scheduler for action intent
 - [x] Persona editor and persisted gift/action mapping editor
 - [x] CPU/RAM sampler and honest unavailable GPU/VRAM status
+- [x] Same-viewer cooldowns for repeat welcome, gift and model-selected actions
 - [x] Runtime HTTP smoke verification
-- [x] Automated control-plane tests (9 passed)
+- [x] Automated control-plane tests (10 passed)
 - [ ] Obtain authorized adult avatar and dance/talking media
 - [ ] Connect a licensed low-latency Chinese TTS / avatar pipeline
 - [x] Implement the OpenAI Responses decision adapter and test schema validation with mocked responses

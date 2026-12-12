@@ -43,6 +43,8 @@ The API schema is visible at [http://127.0.0.1:8765/docs](http://127.0.0.1:8765/
 
 The dashboard also saves a persona and exact gift-to-action mappings locally. The selected voice provider/ID are configuration metadata only; no speech synthesis is connected yet.
 
+Event IDs are deduplicated. Automatic repeat welcomes, same-viewer gift actions, and model-selected actions have separate cooldowns; operator-triggered actions remain under the operator's control.
+
 The resource panel samples CPU and system memory from the local OS. It reports GPU/VRAM as unavailable until an avatar renderer supplies measured values; token counts are shown as usage and are not presented as currency cost.
 
 ## Next requirements

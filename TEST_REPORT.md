@@ -19,7 +19,7 @@
 - Start control transitioned to running.
 - A simulated “舞蹈礼物” event selected `dance_a` deterministically and persisted the audience interaction in SQLite.
 - Unknown action `run_shell` was rejected; an event submitted after emergency stop was rejected.
-- `python -m unittest discover -s tests -v`: 9 tests passed (rule dispatch + deduplication + memory persistence, priority conflict handling, unregistered live input/action rejection, emergency-stop behavior, editable/forgettable memory, persisted persona/gift rules, honest metrics reporting, and OpenAI schema validation with mocked responses).
+- `python -m unittest discover -s tests -v`: 10 tests passed (rule dispatch + deduplication + memory persistence, priority conflict handling, same-viewer cooldown, unregistered live input/action rejection, emergency-stop behavior, editable/forgettable memory, persisted persona/gift rules, honest metrics reporting, and OpenAI schema validation with mocked responses).
 - `node --check web/app.js`: passed.
 - Final HTTP smoke against the running service: health, HTML and CSS delivery passed; LLM state correctly reported `not_configured`; a dance gift mapped to `dance_a`; duplicate event ID was ignored without increasing the fan's interaction count; fan memory was retrieved and deleted; a lower-priority wave was rejected while the dance intent was active; stop control worked.
 - Settings HTTP smoke: dashboard exposed the settings panel, the operator profile and exact gift/action rules persisted, the custom rule triggered the configured `nod` action, and temporary test settings were restored afterward.
