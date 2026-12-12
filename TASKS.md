@@ -18,6 +18,7 @@
 - [x] Create an original fictional adult avatar portrait and document provenance
 - [x] Run a licensed talking-head renderer against the original avatar and local Chinese speech; keep the generated result explicitly labeled as offline and record its measured speed
 - [x] Add an authenticated, read-only OBS WebSocket status adapter and verify it against a local OBS 33.0.3 instance
+- [x] Record the offline avatar sample in OBS with an AI disclosure overlay; probe the finalized 1080×1920, 25 fps H.264/AAC output
 - [ ] Generate or obtain consistent talking/dance footage and benchmark it with a real renderer
 - [x] Add a real Windows Chinese SAPI WAV preview and voice selection in the control panel
 - [x] Add an OpenAI Realtime audio-generation adapter using the current streaming WebSocket workflow and validate it with mocked events
@@ -25,5 +26,6 @@
 - [ ] Connect a natural, low-latency Chinese TTS / avatar pipeline
 - [x] Implement the OpenAI Responses decision adapter and test schema validation with mocked responses
 - [ ] Supply OpenAI API credentials/model and verify a live decision call
-- [ ] Integrate OBS and authorized platform event sources
+- [ ] Add operator controls for OBS recording and integrate a persistent live renderer feed
+- [ ] Integrate authorized platform event sources
 - [ ] Run measured load and stability acceptance

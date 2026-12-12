@@ -58,7 +58,8 @@ Build a modular, locally controlled AI virtual livestream system. It must disclo
 - [x] Add local persona and exact gift/action mapping editor.
 - [x] Display sampled CPU and system memory metrics, and report GPU/VRAM as unavailable when no renderer reports them.
 - [ ] Add renderer preview, host resource metrics and cost reporting.
-- [ ] Connect OBS and verify captured output.
+- [x] Verify authenticated OBS WebSocket status and record the offline avatar clip with an AI disclosure overlay.
+- [ ] Add dashboard controls for OBS recording and connect a persistent live renderer feed.
 
 ## Stage 6 — Platform adapters
 

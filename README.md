@@ -27,7 +27,7 @@ Copy `.env.example` to `.env` and set `OPENAI_API_KEY` and `OPENAI_DECISION_MODE
 
 The local Windows SAPI preview works. An Ampixa talkinghead offline renderer produced a sample, but CPU rendering took 383.67 seconds for 3.88 seconds of video (3,769.9 ms/frame). It is not connected as a live renderer. The OpenAI Realtime speech adapter is wired but requires an API key and paid API access. The Responses decision adapter has only been verified with mocked API responses until credentials are supplied.
 
-The dashboard has a read-only OBS WebSocket status check. To use it, enable the built-in OBS WebSocket server and set `OBS_WEBSOCKET_URL` plus `OBS_WEBSOCKET_PASSWORD` in the local `.env`. The dashboard reports the OBS version and whether OBS is streaming or recording; it does not start an external stream. OBS 33.0.3 connection and authentication were verified, but local recording did not start successfully and remains unaccepted.
+The dashboard has a read-only OBS WebSocket status check. To use it, enable the built-in OBS WebSocket server and set `OBS_WEBSOCKET_URL` plus `OBS_WEBSOCKET_PASSWORD` in the local `.env`. The dashboard reports the OBS version and whether OBS is streaming or recording; it does not start an external stream. OBS 33.0.3 authentication was verified, and an offline avatar clip with an AI disclosure overlay was successfully recorded and inspected at 1080×1920, 25 fps. This confirms OBS can record the pre-generated sample, not a live avatar renderer. OBS start/pause/stop controls are not yet connected.
 
 ## API
 

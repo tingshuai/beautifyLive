@@ -29,6 +29,8 @@ The control panel currently drives a real local backend but its event buttons ar
 - **OBS status**: an optional read-only OBS WebSocket v5 adapter reports connection, version, current scene and stream/record state. It does not start an external stream or claim that the avatar feed is connected.
 - **Operator controls**: pause, resume, stop, emergency stop remain available regardless of AI state.
 
+OBS 33.0.3 recorded the pre-generated offline avatar clip at 1080×1920 and 25 fps with an AI disclosure overlay. That validates a manually configured OBS scene and local recording path only. The dashboard does not yet control OBS recording, and no live renderer feed or broadcast is connected.
+
 Model output is data, never executable instructions. The browser cannot submit arbitrary commands. A failed, incomplete, refused or invalid response fails closed without speech or action. Gift mappings run without a model call. API token counts and request IDs are stored locally; money cost is not estimated because model prices can change.
 
 ## Stage 0 decision
