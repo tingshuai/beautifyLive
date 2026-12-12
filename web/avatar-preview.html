@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#111216" />
+  <title>全身动作素材预览 · AI 虚拟直播</title>
+  <link rel="stylesheet" href="/static/avatar-preview.css" />
+  <script type="importmap">
+    {"imports":{"three":"/static/vendor/three/build/three.module.js","three/addons/":"/static/vendor/three/examples/jsm/"}}
+  </script>
+  <script type="module" src="/static/avatar-preview.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="back" href="/">← 返回控制台</a>
+      <span class="ai-badge"><i></i> AI 虚拟主播项目</span>
+    </header>
+    <section class="intro">
+      <p class="eyebrow">FULL-BODY MOTION PROTOTYPE</p>
+      <h1>全身动作素材预览</h1>
+      <p class="subtitle">手动预览本地 3D 骨骼动作；此预览目前独立于主播的事件和动作调度器。</p>
+    </section>
+    <section class="viewer-card" aria-label="动作预览">
+      <div class="viewer-head">
+        <div><strong>CC0 动作样本</strong><span id="load-state" role="status" aria-live="polite">正在加载本地动作文件…</span></div>
+        <span class="prototype-chip">风格化人体模型 · 非主播形象</span>
+      </div>
+      <div class="stage" id="stage">
+        <canvas id="avatar-canvas" aria-label="正在播放选中的全身动作"></canvas>
+        <div class="stage-caption">动作：<b id="active-action">自然待机</b></div>
+      </div>
+      <div class="controls">
+        <label for="action-select">动作</label>
+        <select id="action-select" disabled>
+          <option value="Idle">自然待机</option>
+          <option value="Walk">行走</option>
+          <option value="Run">跑步</option>
+          <option value="Jump">跳跃</option>
+          <option value="Wave">挥手</option>
+          <option value="Dance">舞蹈（2 秒循环）</option>
+          <option value="Punch">出拳</option>
+          <option value="Kick">踢腿</option>
+          <option value="Crouch idle">蹲姿待机</option>
+          <option value="Victory">胜利</option>
+          <option value="Zombie walk">僵尸行走</option>
+          <option value="Fall down">倒地</option>
+        </select>
+        <button id="play-action" type="button" disabled>播放动作</button>
+        <button id="idle-action" class="secondary" type="button" disabled>返回待机</button>
+        <span class="control-hint">拖动旋转 · 滚轮缩放</span>
+      </div>
+    </section>
+    <aside class="disclosure">
+      <strong>素材与限制</strong>
+      <p>模型和动作来自 EvonX 的 CC0 动作库，包含 12 个程序生成的骨骼动画。当前画面是低多边形人体动作原型，不是原始虚拟主播肖像、真人级视频、主播动作调度器或 OBS 实时渲染器。舞蹈样本只有一个 2 秒循环，仍需身份一致的高真实度形象和更多授权舞蹈动作才能验收最终视觉目标。</p>
+    </aside>
+    <div id="error-panel" class="error-panel" role="alert" hidden></div>
+  </main>
+</body>
+</html>

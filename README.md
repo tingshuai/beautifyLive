@@ -4,6 +4,8 @@ An operator-controlled, modular foundation for an AI virtual livestream host. Th
 
 The operator UI identifies the host as AI generated. The original fictional adult portrait is generated for this project; an offline talking-head sample made from it with a local Chinese SAPI WAV is also available. A CC0 rigged mannequin with 12 basic full-body animation clips is included under `assets/actions/evonx`; it is a motion/renderer prototype and does not match the portrait or meet the photorealistic avatar target. All test events are marked simulated. The service listens on localhost only by default.
 
+Open `/static/avatar-preview.html` from the local dashboard to manually preview the bundled idle, wave, dance and other skeletal clips. The preview uses a local Three.js 0.187.0 build under the MIT license and requires WebGL in the browser. It is intentionally separate from the event/action scheduler; controller actions still do not drive a live rendered avatar.
+
 ## Requirements
 
 - Windows 11 or Linux
